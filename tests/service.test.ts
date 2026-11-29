@@ -27,16 +27,28 @@ test('new players start with coins and can collect once a day', async () => {
   assert.equal(next.me?.coins, ECONOMY.startingCoins + 2 * ECONOMY.dailyCoins + ECONOMY.streakBonus);
 });
 
-test('a bet locks odds, watching closes the book, and it pays the next day', async () => {
+test('the book on tomorrow opens after today’s fight and pays when that fight is watched', async () => {
   const w = world();
   const ana = w.as('ana');
   const before = await getState(ana);
   assert.equal(before.fight, null, 'no spoilers before watching');
+  assert.equal(before.next?.open, false, 'closed until today’s fight is watched');
+  await assert.rejects(placeBet(ana, { side: 'left', amount: 100 }), /Watch today/);
+
+  await watch(ana);
+  const open = await getState(ana);
+  assert.equal(open.next?.open, true);
   const bet = await placeBet(ana, { side: 'left', amount: 100 });
   assert.equal(bet.me?.coins, ECONOMY.startingCoins - 100);
-  assert.equal(bet.pool.backers.left, 1);
+  assert.equal(bet.next?.pool.backers.left, 1);
+  assert.equal(bet.next?.bet?.amount, 100);
   await assert.rejects(placeBet(ana, { side: 'right', amount: 10 }), /already bet/);
 
+  // Next day: the ticket rides on today's fight, unsettled until it's watched.
+  w.advance(1);
+  const morning = await getState(ana);
+  assert.equal(morning.bet?.amount, 100);
+  assert.equal(morning.me?.coins, ECONOMY.startingCoins - 100);
   const seen = await watch(ana);
   assert.equal(seen.status, 'ready');
   if (seen.status !== 'ready') return;
@@ -44,26 +56,32 @@ test('a bet locks odds, watching closes the book, and it pays the next day', asy
   const replay = runFight({ left: seen.fight.left, right: seen.fight.right, seed: seen.fight.seed, levels: seen.fight.levels }, 600);
   assert.equal(replay.winner, seen.fight.winner);
 
-  const bob = w.as('bob');
-  await watch(bob);
-  await assert.rejects(placeBet(bob, { side: 'left', amount: 50 }), /closed/);
-
-  w.advance(1);
-  const next = await getState(ana);
+  const after = await getState(ana);
   const won = seen.fight.winner === 'left';
-  const expected = ECONOMY.startingCoins - 100 + (won ? Math.floor(100 * bet.bet!.odds) : 0);
-  assert.equal(next.me?.coins, expected);
-  assert.equal(next.me?.payout?.won, won);
+  const expected = ECONOMY.startingCoins - 100 + (won ? Math.floor(100 * bet.next!.bet!.odds) : 0);
+  assert.equal(after.me?.coins, expected);
+  assert.equal(after.me?.payout?.won, won);
   // A second load doesn't pay twice.
   const again = await getState(ana);
   assert.equal(again.me?.coins, expected);
   const history = await getHistory(ana);
-  assert.equal(history.entries[0]?.paid, won ? Math.floor(100 * bet.bet!.odds) : 0);
+  assert.equal(history.entries.find((e) => e.date === seen.fight.date)?.paid, won ? Math.floor(100 * bet.next!.bet!.odds) : 0);
+});
+
+test('an unwatched ticket still pays once its day is over', async () => {
+  const w = world();
+  const ana = w.as('ana');
+  await watch(ana);
+  await placeBet(ana, { side: 'right', amount: 50 });
+  w.advance(2);
+  const s = await getState(ana);
+  assert.ok(s.me?.payout, 'settled without watching');
 });
 
 test('bets need coins and stay inside the limits', async () => {
   const w = world();
   const ana = w.as('ana');
+  await watch(ana);
   await assert.rejects(placeBet(ana, { side: 'left', amount: 5 }), /smallest/);
   await assert.rejects(placeBet(ana, { side: 'left', amount: 501 }), /biggest/);
   await assert.rejects(placeBet(w.as(null), { side: 'left', amount: 50 }), /Log in/);
@@ -95,10 +113,13 @@ test('community pots level up on a square curve and freeze for the day', async (
 
 test('the recap names yesterday’s winner', async () => {
   const w = world();
+  await watch(w.as('ana'));
+  await watch(w.as('bob'));
   await placeBet(w.as('ana'), { side: 'left', amount: 50 });
   await placeBet(w.as('bob'), { side: 'right', amount: 80 });
+  w.advance(1);
   const seen = await watch(w.as('ana'));
   assert.equal(seen.status, 'ready');
-  const text = await recapText(w.as(null), new Date(t0).toISOString().slice(0, 10));
+  const text = await recapText(w.as(null), new Date(t0 + DAY).toISOString().slice(0, 10));
   assert.ok(text && /beat/.test(text) && /2 people bet/.test(text), text ?? '');
 });

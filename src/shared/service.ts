@@ -12,6 +12,7 @@ import type {
   FightInfo,
   HistoryEntry,
   HistoryResponse,
+  NextBook,
   Me,
   Payout,
   PoolInfo,
@@ -276,11 +277,15 @@ function nextStreak(u: UserRow, today: string): number {
 
 type StoredBet = Bet & { left: WeaponId; right: WeaponId; paid?: number; winner?: WeaponId };
 
-/** Pays out every finished day this player bet on and hasn't been paid for. */
+/**
+ * Pays out every bet whose fight is over for this player: past days, and
+ * today's once they've watched it.
+ */
 async function settle(env: Env, name: string, today: string): Promise<void> {
   const mine = await env.kv.hGetAll(K.myBets(name));
+  const seenToday = await hasWatched(env, name, today);
   const due = Object.entries(mine)
-    .filter(([date, raw]) => date < today && (JSON.parse(raw) as StoredBet).paid === undefined)
+    .filter(([date, raw]) => (date < today || (date === today && seenToday)) && (JSON.parse(raw) as StoredBet).paid === undefined)
     .sort(([a], [b]) => (a < b ? -1 : 1));
   if (!due.length) return;
   const paid: Payout[] = [];
@@ -388,15 +393,23 @@ export async function getState(env: Env, requested?: string | null): Promise<Sta
       : { left: search?.levels.left ?? {}, right: search?.levels.right ?? {} },
     pool,
     ready,
-    open: !past && !watched,
     bet,
     watched,
     fight: ready && (watched || past) ? (prepared as FightInfo) : null,
     me,
     armory,
     board: top,
-    msToNext: msUntilNextDay(env.now())
+    msToNext: msUntilNextDay(env.now()),
+    next: date === today ? await nextBook(env, name, today, watched) : null
   };
+}
+
+/** The book on tomorrow's fight, which opens once today's has been watched. */
+async function nextBook(env: Env, name: string | null, today: string, watched: boolean): Promise<NextBook> {
+  const date = addDays(today, 1);
+  const m = dailyMatchup(date);
+  const [pool, bet] = await Promise.all([poolInfo(env.kv, date), myBet(env, name, date)]);
+  return { date, number: fightNumber(date), left: m.left, right: m.right, pool, bet, open: !!name && watched && !bet };
 }
 
 export async function getSplash(env: Env, requested?: string | null): Promise<SplashResponse> {
@@ -419,25 +432,27 @@ export async function getSplash(env: Env, requested?: string | null): Promise<Sp
 export async function placeBet(env: Env, req: BetRequest): Promise<StateResponse> {
   const name = needName(env);
   const today = todayKey(env.now());
+  // Bets are always on tomorrow's fight, and open once you've seen today's.
+  const date = addDays(today, 1);
   if (req.side !== 'left' && req.side !== 'right') fail('Pick a side.');
   const amount = Math.floor(Number(req.amount));
   if (!Number.isFinite(amount) || amount < ECONOMY.minBet) fail(`The smallest bet is ${ECONOMY.minBet}.`);
   if (amount > ECONOMY.maxBet) fail(`The biggest bet is ${ECONOMY.maxBet}.`);
-  if (await hasWatched(env, name, today)) fail('You’ve already seen today’s fight. Bets are closed for you.');
-  if (await myBet(env, name, today)) fail('You’ve already bet today.');
+  if (!(await hasWatched(env, name, today))) fail('Watch today’s fight first. The book on tomorrow’s opens after.');
+  if (await myBet(env, name, date)) fail('You’ve already bet on tomorrow’s fight.');
   await touchUser(env, name);
   await spend(env, name, amount);
-  const pool = await poolInfo(env.kv, today);
+  const pool = await poolInfo(env.kv, date);
   const bet: Bet = { side: req.side, amount, odds: pool.odds[req.side], at: env.now() };
-  if ((await env.kv.hSetNX(K.bets(today), name, JSON.stringify(bet))) === 0) {
+  if ((await env.kv.hSetNX(K.bets(date), name, JSON.stringify(bet))) === 0) {
     await addCoins(env, name, amount);
-    fail('You’ve already bet today.');
+    fail('You’ve already bet on tomorrow’s fight.');
   }
-  const m = dailyMatchup(today);
-  await env.kv.hSet(K.myBets(name), { [today]: JSON.stringify({ ...bet, left: m.left, right: m.right }) });
+  const m = dailyMatchup(date);
+  await env.kv.hSet(K.myBets(name), { [date]: JSON.stringify({ ...bet, left: m.left, right: m.right }) });
   const s = req.side === 'left' ? 'l' : 'r';
-  await env.kv.hIncrBy(K.pool(today), `${s}b`, 1);
-  await env.kv.hIncrBy(K.pool(today), `${s}c`, amount);
+  await env.kv.hIncrBy(K.pool(date), `${s}b`, 1);
+  await env.kv.hIncrBy(K.pool(date), `${s}c`, amount);
   return getState(env, today);
 }
 
@@ -525,7 +540,7 @@ export async function getHistory(env: Env): Promise<HistoryResponse> {
     });
   }
   entries.sort((a, b) => (a.date < b.date ? 1 : -1));
-  return { type: 'history', entries: entries.filter((e) => e.date <= today).slice(0, 30) };
+  return { type: 'history', entries: entries.filter((e) => e.date <= addDays(today, 1)).slice(0, 30) };
 }
 
 // ---------------------------------------------------------------------------

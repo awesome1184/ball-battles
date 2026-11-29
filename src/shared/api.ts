@@ -78,8 +78,7 @@ export type StateResponse = {
   levels: { left: StatLevels; right: StatLevels };
   pool: PoolInfo;
   ready: boolean;
-  /** Betting is open: today's fight and this player hasn't watched it. */
-  open: boolean;
+  /** This player's ticket on this fight, bought the day before. */
   bet: Bet | null;
   watched: boolean;
   /** Only once the player has watched (or for past days). */
@@ -88,6 +87,19 @@ export type StateResponse = {
   armory: ArmoryLevels;
   board: BoardEntry[];
   msToNext: number;
+  /** Tomorrow's book. Only on today's page; it opens once you've watched today's fight. */
+  next: NextBook | null;
+};
+
+export type NextBook = {
+  date: string;
+  number: number;
+  left: WeaponId;
+  right: WeaponId;
+  pool: PoolInfo;
+  bet: Bet | null;
+  /** Watched today's fight, logged in, no bet yet, before midnight UTC. */
+  open: boolean;
 };
 
 export type SplashResponse = {

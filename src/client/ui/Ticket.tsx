@@ -54,7 +54,7 @@ export function Ticket({ number, date, bet, left, right, winner, pop, owner }: P
         <span>{money(returns)}</span>
       </div>
       <hr />
-      <div className="fine">{won === null ? 'paid out on your next visit' : won ? 'paid out on your next visit' : 'better luck tomorrow'}</div>
+      <div className="fine">{won === null ? 'pays out when you watch it' : won ? 'paid into your purse' : 'better luck tomorrow'}</div>
       <Barcode seed={`${date}:${owner ?? ''}:${bet.at}`} />
       {won !== null && <div className={`stamp ${won ? 'won' : 'lost'} ${pop ? 'pop' : ''}`}>{won ? 'Winner' : 'Lost'}</div>}
     </div>

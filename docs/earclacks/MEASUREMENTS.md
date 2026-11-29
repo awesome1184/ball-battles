@@ -2,7 +2,7 @@
 
 Numbers measured frame by frame from three Earclacks shorts, for matching Ball Battles' fight rules to the videos.
 
-**In the game now** (`RULES`, `BALANCE.dagger` and `BALL_RADIUS` in `src/shared/engine/weapons.ts`): ball size (22 px radius), gravity (720 px/s²), a 0.2 s freeze of the whole fight on every hit and parry, Sword's spin (8 rad/s, with every other weapon keeping its old ratio to Sword), Dagger's +10 attack speed per hit with no practical cap, and arrows that fly straight. Weapon lengths, Crossbow (not in the roster) and everything marked unknown are unchanged.
+**In the game now** (`RULES`, `BALANCE.dagger` and `BALL_RADIUS` in `src/shared/engine/weapons.ts`): ball size (22 px radius), gravity (720 px/s²), a 0.2 s freeze of the whole fight on every hit and parry, Sword's spin (8 rad/s, with every other weapon keeping its old ratio to Sword), Sword's length (tip about 2.2 ball radii out), and arrows that fly straight. Crossbow (not in the roster) and everything marked unknown are unchanged.
 
 Clips (480×854, 30 fps, downloaded from YouTube Shorts; not stored in the repo):
 
@@ -106,12 +106,13 @@ The fan wikis say Dagger's per-hit gain started at 10 and was later cut to 5, th
 
 The measured values set the physics (gravity, hit freeze, projectile speed, Sword spin). Raw, they left Trident at 91% and Bow at 2%, so the game departs from them here:
 
+- Weapon length: Sword 26px from the ball's edge (tip ≈ 2.2 radii, as measured), Spear starts at 14px and grows, everything else 34px; the reach upgrade caps at 60px.
 - Dagger: +3.8 attack speed per hit, multiplied by 0.98 for each earlier hit, capped at 200 (current wiki rule, not the old +10 seen in the video).
-- Duplicator: a new clone every 11.6 s, copies the parent's current HP, at most 8 alive.
-- Bow: arrows travel straight at 500 px/s, 4.3 damage each, a new arrow every volley.
+- Duplicator: a new clone every 14.2 s, copies the parent's current HP, at most 8 alive.
+- Bow: arrows travel straight at 500 px/s, 3.2 damage each, a new arrow every volley.
 - Cooldowns tuned per weapon with `tools/tune.ts` (values in `src/shared/engine/weapons.ts`).
 
-Result: every weapon between 45.6% and 58.8% across the round-robin.
+Result: every weapon between 43.2% and 57.6% across the round-robin.
 
 ## Still unknown
 

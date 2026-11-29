@@ -27,7 +27,6 @@ export type Weapon = {
   width: number;
   spin: number;
   hitDelay: number;
-  artScale?: number;
   projectile?: boolean;
   duplicator?: boolean;
 };
@@ -67,8 +66,8 @@ export const WEAPONS: readonly Weapon[] = [
     short: 'SPR',
     color: '#83c49c',
     ball: '#4269e8',
-    blurb: 'Starts stubby. Each hit adds 3.6px of reach and half a point of damage, with no limit.',
-    grows: '+3.6px reach, +0.5 damage a hit',
+    blurb: 'Starts stubby. Each hit adds 1.4px of reach and half a point of damage, with no limit.',
+    grows: '+1.4px reach, +0.5 damage a hit',
     width: 14,
     spin: 2.35,
     hitDelay: 0.74
@@ -156,8 +155,7 @@ export const WEAPONS: readonly Weapon[] = [
     grows: '+2 charge damage a hit',
     width: 13,
     spin: 2.4,
-    hitDelay: 0.78,
-    artScale: 1.28
+    hitDelay: 0.78
   },
   {
     id: 'duplicator',
@@ -200,25 +198,26 @@ export const RULES = {
   hitFreeze: 0.2
 };
 
-export const WEAPON_BASE_LENGTH = 96;
-export const WEAPON_MAX_LENGTH = 102;
+/** Earclacks' sword tip sits ~2.2 ball radii from the centre; most weapons here reach a little further. */
+export const WEAPON_BASE_LENGTH = 34;
+export const WEAPON_MAX_LENGTH = 60;
 
 // Each weapon's `cooldown` (Bow: arrow damage, Duplicator: `every`) was set by
 // tools/tune.ts so every weapon wins 40-60% at base stats.
 export const BALANCE = {
-  sword: { damage: 1, damagePerHit: 1, cooldown: 2.852 },
+  sword: { damage: 1, damagePerHit: 1, cooldown: 2.149 },
   // Earclacks' current Dagger: +3.8 attack speed a hit, each gain 2% smaller than the last, capped at 200.
-  dagger: { damage: 1.12, cooldown: 0.624, startAttackSpeed: 10, attackSpeedPerHit: 3.8, perHitDecay: 0.98, maxAttackSpeed: 200, radPerAttackSpeed: 0.8 },
-  spear: { cooldown: 1.063, reachPerHit: 0.1, damagePerHit: 0.5, visualWidth: 1.5 },
-  axe: { critChancePerHit: 1, critDamagePerHit: 0.5, cooldown: 0.405 },
-  hammer: { cooldown: 1.804, spinGrowth: 0.5, width: 0.82, windupRate: 2, startMax: 2 },
-  scythe: { cooldown: 1.258, poison: 0.09 },
-  chakram: { cooldown: 1.191, spinGrowth: 0.0475, damagePerHit: 0.05 },
-  trident: { cooldown: 2.443, damagePerHit: 0.5, pullPowerPerHit: 10, startingPullPower: 200, radius: 165 },
-  bow: { damage: 4.305, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
-  lance: { cooldown: 0.616, chargeDamagePerHit: 2, chargeStartSpeed: 16, chargeAcceleration: 420, chargeMaxSpeed: 440, chargeInterval: 2.5 },
+  dagger: { damage: 1.12, cooldown: 0.219, startAttackSpeed: 10, attackSpeedPerHit: 3.8, perHitDecay: 0.98, maxAttackSpeed: 200, radPerAttackSpeed: 0.8 },
+  spear: { cooldown: 0.445, reachPerHit: 0.1, damagePerHit: 0.5 },
+  axe: { critChancePerHit: 1, critDamagePerHit: 0.5, cooldown: 0.133 },
+  hammer: { cooldown: 0.68, spinGrowth: 0.5, width: 0.82, windupRate: 2, startMax: 2 },
+  scythe: { cooldown: 1.168, poison: 0.09 },
+  chakram: { cooldown: 0.586, spinGrowth: 0.0475, damagePerHit: 0.05 },
+  trident: { cooldown: 2.093, damagePerHit: 0.5, pullPowerPerHit: 10, startingPullPower: 200, radius: 165 },
+  bow: { damage: 3.194, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
+  lance: { cooldown: 0.646, chargeDamagePerHit: 2, chargeStartSpeed: 16, chargeAcceleration: 420, chargeMaxSpeed: 440, chargeInterval: 2.5 },
   // Every `every` seconds each living ball copies itself, up to `cap` balls (Earclacks: every 5-10 s).
-  duplicator: { cloneDamage: 1, screenPadding: 15, cap: 8, every: 11.587 }
+  duplicator: { cloneDamage: 1, screenPadding: 15, cap: 8, every: 14.157 }
 } as const;
 
 type BalanceEntry = { damage?: number; cooldown?: number; width?: number };
@@ -229,8 +228,8 @@ export function balanceOf(id: WeaponId): BalanceEntry {
 
 export function baseWeaponReach(w: Weapon): number {
   if (w.duplicator) return 25;
-  if (w.id === 'spear') return 36;
-  if (w.id === 'sword') return 72;
+  if (w.id === 'spear') return 14;
+  if (w.id === 'sword') return 26;
   return WEAPON_BASE_LENGTH;
 }
 
@@ -261,7 +260,7 @@ export const STATS: readonly StatDef[] = [
   {
     id: 'weaponSize',
     name: 'Reach',
-    desc: 'Longer weapon, up to 102px.',
+    desc: `Longer weapon, up to ${WEAPON_MAX_LENGTH}px.`,
     baseGain: 0.02,
     available: (w) => !w.duplicator
   },

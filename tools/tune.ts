@@ -46,7 +46,7 @@ for (let r = 0; r < rounds; r++) {
   for (const id of ids) {
     const k = knob(id);
     // Winning too much -> longer waits; losing -> shorter.
-    k.set(Math.min(12, Math.max(0.1, k.get() * Math.exp(1.6 * (rates[id]! - 0.5)))));
+    k.set(Math.min(40, Math.max(0.1, k.get() * Math.exp(1.6 * (rates[id]! - 0.5)))));
   }
 }
 console.log(Object.fromEntries(ids.map((id) => [id, Number((id === 'bow' ? 1 / knob(id).get() : knob(id).get()).toFixed(3))])));

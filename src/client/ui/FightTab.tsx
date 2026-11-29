@@ -43,7 +43,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const [phase, setPhase] = useState<'idle' | 'loading' | 'playing' | 'done'>(state.fight ? 'done' : 'idle');
   const [fight, setFight] = useState<FightInfo | null>(state.fight);
   const [tried, setTried] = useState(0);
-  const [confirm, setConfirm] = useState(false);
   const [pick, setPick] = useState<Side | null>(null);
   const [stake, setStake] = useState(50);
   const [busy, setBusy] = useState(false);
@@ -75,7 +74,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
 
   const watchNow = async (): Promise<void> => {
     unlock();
-    setConfirm(false);
     if (fight) {
       play(fight);
       return;
@@ -90,7 +88,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
       }
       setFight(res.fight);
       play(res.fight);
-      void api.state(state.date).then(setState, () => undefined);
     } catch (err) {
       setPhase('idle');
       toast(err instanceof Error ? err.message : 'Couldn’t load the fight.');
@@ -100,6 +97,8 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const onEnd = (sim: Sim): void => {
     setPhase('done');
     setJustEnded(true);
+    // Refresh once it's over: settles today's ticket and opens tomorrow's book.
+    void api.state(state.date).then(setState, () => undefined);
     if (fight && sim.winner && sim.winner !== fight.winner) {
       console.warn('ball-battles: replay disagreed with the server', sim.winner, fight.winner);
     }
@@ -133,21 +132,30 @@ export function FightTab({ api, state, setState, toast }: Props) {
     if (phase === 'loading') return { text: tried ? `Picking the fight… ${tried} tried` : 'Getting the fight…', onClick: () => undefined, disabled: true };
     if (phase === 'playing') return { text: 'Skip to the end', onClick: () => player.current?.skip() };
     if (fight || state.watched || past) return { text: fight ? 'Replay' : 'Watch', onClick: () => void watchNow() };
-    if (state.open && !state.bet && me) return { text: 'Watch', onClick: () => setConfirm(true) };
-    return { text: 'Watch the fight', onClick: () => void watchNow() };
+    return { text: 'Watch today’s fight', onClick: () => void watchNow() };
   };
 
   const btn = primary();
   const winner = fight && (phase === 'done' || (state.watched && phase !== 'playing')) ? weapon(fight.winnerWeapon) : null;
   const myPick = state.bet ? weapon(state.bet.side === 'left' ? state.left : state.right) : null;
 
-  const shareL = Math.round(state.pool.share.left * 100);
-  const betCount = state.pool.backers.left + state.pool.backers.right;
-  const showBook = !past && (state.open || state.bet);
+  const next = state.next;
+  const showNext = !!next && state.watched && phase !== 'playing' && phase !== 'loading';
+  const nl = next ? weapon(next.left) : lw;
+  const nr = next ? weapon(next.right) : rw;
+  const shareL = next ? Math.round(next.pool.share.left * 100) : 50;
+  const betCount = next ? next.pool.backers.left + next.pool.backers.right : 0;
+  const hidePayout = phase === 'playing' || phase === 'loading';
 
   return (
     <div>
-      {me?.payout && <PayoutSlip p={me.payout} onDone={() => void dismissPayout()} />}
+      {me?.payout && !hidePayout && <PayoutSlip p={me.payout} onDone={() => void dismissPayout()} />}
+
+      {state.bet && !winner && (
+        <p className="note">
+          Your ticket on this one: {money(state.bet.amount)} on {myPick?.name} at {state.bet.odds.toFixed(2)}.
+        </p>
+      )}
 
       <Arena left={state.left} right={state.right} onPlayer={(p) => (player.current = p)} onEnd={onEnd} />
 
@@ -160,20 +168,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
         </button>
       </div>
 
-      {confirm && (
-        <div className="confirm" role="alert">
-          You haven’t bet. Once you’ve seen the fight, the book closes for you until tomorrow.
-          <div className="confirm-row">
-            <button type="button" className="btn small" onClick={() => void watchNow()}>
-              Watch anyway
-            </button>
-            <button type="button" className="btn small ghost" onClick={() => setConfirm(false)}>
-              Bet first
-            </button>
-          </div>
-        </div>
-      )}
-
       {winner && fight && (
         <p className="verdict">
           {winner.name} wins in {clock(fight.seconds)}
@@ -182,40 +176,59 @@ export function FightTab({ api, state, setState, toast }: Props) {
               ? `Fight no. ${state.number}, ${prettyDate(state.date)}. Today’s fight is in today’s post.`
               : myPick
                 ? myPick.id === winner.id
-                  ? `Your ticket pays ${money(Math.floor(state.bet!.amount * state.bet!.odds))}. It lands in your purse next time you drop by.`
-                  : `Your ${money(state.bet!.amount)} on ${myPick.name} is gone. Next fight in ${untilNext(state.msToNext)}.`
-                : `No money on this one. Next fight in ${untilNext(state.msToNext)}.`}
+                  ? `Your ticket paid ${money(Math.floor(state.bet!.amount * state.bet!.odds))}.`
+                  : `Your ${money(state.bet!.amount)} on ${myPick.name} is gone.`
+                : `No money on this one.`}
           </small>
         </p>
       )}
 
-      {showBook && (
+      {state.bet && winner && (
+        <Ticket
+          number={state.number}
+          date={state.date}
+          bet={state.bet}
+          left={state.left}
+          right={state.right}
+          winner={winner.id}
+          pop={justEnded}
+          owner={me?.name ?? null}
+        />
+      )}
+
+      {!past && !state.watched && phase === 'idle' && next && (
+        <p className="note" style={{ marginTop: 14 }}>
+          The book on tomorrow’s fight, {nl.name} vs {nr.name}, opens once you’ve watched this one.
+        </p>
+      )}
+
+      {showNext && next && (
         <section>
           <h2 className="kicker">
-            The book
+            Tomorrow’s book
             <small>
-              {betCount === 1 ? '1 bet' : `${betCount} bets`} in · {state.bet || !state.open ? 'closed for you' : 'closes when you watch'}
+              No. {next.number} · {betCount === 1 ? '1 bet' : `${betCount} bets`} in · closes in {untilNext(state.msToNext)}
             </small>
           </h2>
           <div className="tote">
             {(['left', 'right'] as const).map((side) => {
-              const w = side === 'left' ? lw : rw;
-              const chosen = state.bet ? state.bet.side === side : pick === side;
+              const w = side === 'left' ? nl : nr;
+              const chosen = next.bet ? next.bet.side === side : pick === side;
               return (
                 <button
                   key={side}
                   type="button"
                   aria-pressed={chosen}
-                  disabled={!state.open || !!state.bet || !me}
+                  disabled={!next.open}
                   onClick={() => {
                     setPick(side);
                     sfx.tick();
                   }}
                 >
                   <span className={`tote-name ${chosen ? '' : side === 'left' ? 'red' : 'blue'}`}>{w.name}</span>
-                  <span className="tote-odds num">{(state.bet?.side === side ? state.bet.odds : state.pool.odds[side]).toFixed(2)}</span>
+                  <span className="tote-odds num">{(next.bet?.side === side ? next.bet.odds : next.pool.odds[side]).toFixed(2)}</span>
                   <span className="tote-sub">
-                    {state.pool.backers[side]} backing · {money(state.pool.coins[side])} staked
+                    {next.pool.backers[side]} backing · {money(next.pool.coins[side])} staked
                   </span>
                 </button>
               );
@@ -226,20 +239,20 @@ export function FightTab({ api, state, setState, toast }: Props) {
             <span style={{ width: `${100 - shareL}%` }} />
           </div>
 
-          {state.bet ? (
+          {next.bet ? (
             <Ticket
-              number={state.number}
-              date={state.date}
-              bet={state.bet}
-              left={state.left}
-              right={state.right}
-              winner={winner?.id ?? null}
-              pop={justEnded}
+              number={next.number}
+              date={next.date}
+              bet={next.bet}
+              left={next.left}
+              right={next.right}
+              winner={null}
+              pop={false}
               owner={me?.name ?? null}
             />
           ) : !me ? (
             <div className="confirm">
-              Log in to bet coins on it. You can still watch.
+              Log in to bet coins on tomorrow’s fight.
               <div className="confirm-row">
                 <button type="button" className="btn small" onClick={() => showLoginPrompt()}>
                   Log in
@@ -265,21 +278,15 @@ export function FightTab({ api, state, setState, toast }: Props) {
               </div>
               <button type="button" className="btn place" disabled={!pick || busy || stake > coins || stake < 10} onClick={() => void placeBet()}>
                 {pick
-                  ? `${money(stake)} on ${(pick === 'left' ? lw : rw).name}, pays ${money(Math.floor(stake * state.pool.odds[pick]))}`
+                  ? `${money(stake)} on ${(pick === 'left' ? nl : nr).name}, pays ${money(Math.floor(stake * next.pool.odds[pick]))}`
                   : 'Pick a side'}
               </button>
               <p className="note">
-                Odds move as people bet and lock when you place yours. {lw.name}: {lw.grows}. {rw.name}: {rw.grows}.
+                Odds move as people bet and lock when you place yours. Upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.
               </p>
             </>
           )}
         </section>
-      )}
-
-      {!showBook && !past && !state.bet && (
-        <p className="note" style={{ marginTop: 14 }}>
-          You watched before betting, so the book’s closed for you today. Next fight in {untilNext(state.msToNext)}.
-        </p>
       )}
     </div>
   );

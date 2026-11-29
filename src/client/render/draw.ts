@@ -2,24 +2,20 @@
 
 import { ARENA, type Fighter, type Sim } from '../../shared/engine/sim.ts';
 import {
-  BALANCE,
   BALL_RADIUS,
   baseWeaponReach,
   STARTING_HP,
-  WEAPON_BASE_LENGTH,
   weapon,
   type Weapon,
   type WeaponId
 } from '../../shared/engine/weapons.ts';
-import { spriteCanvas } from './sprites.ts';
+import { SPRITES, spriteCanvas } from './sprites.ts';
 
 export const INK = '#1b1a17';
 export const PAPER = '#fbf7ea';
 
 /** The part of the engine's world the canvas shows: the arena plus a lip. */
 export const VIEW = { x: ARENA.x - 8, y: ARENA.y - 8, w: ARENA.w + 16, h: ARENA.h + 16 };
-
-const ART_UNIT = WEAPON_BASE_LENGTH / 35;
 
 export const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
 
@@ -31,8 +27,9 @@ type Drawable = Pick<
 export function drawWeapon(c: CanvasRenderingContext2D, f: Drawable): void {
   const w = f.weapon;
   if (w.duplicator) return;
-  const art = spriteCanvas(w.id);
-  if (!art) return;
+  const sprite = SPRITES[w.id];
+  const art = spriteCanvas(w.id, INK);
+  if (!sprite || !art) return;
   c.save();
   c.translate(f.x, f.y);
   c.rotate(f.angle);
@@ -42,14 +39,14 @@ export function drawWeapon(c: CanvasRenderingContext2D, f: Drawable): void {
   c.arc(0, 0, f.r + 1.5, 0, Math.PI * 2, true);
   c.clip('evenodd');
   c.imageSmoothingEnabled = false;
-  // Sword and spear art is scaled to their real reach so what you see is what hits.
-  const reachFit = w.id === 'spear' || w.id === 'sword' ? baseWeaponReach(w) / WEAPON_BASE_LENGTH : 1;
-  const unit = ART_UNIT * (w.artScale ?? 1) * f.weaponScale * reachFit;
-  const length = w.id === 'spear' ? f.spearLength : 1;
-  c.translate(f.r - 2 * unit * length, 0);
+  // Stretch the tile so its tip lands exactly where the weapon hits.
+  const reach = f.reach * f.weaponScale;
+  const unit = (reach + 3) / sprite.length;
+  c.translate(f.r - 3, 0);
   c.scale(unit, unit);
-  if (w.id === 'spear') c.scale(length, BALANCE.spear.visualWidth);
-  c.drawImage(art, 0, -12);
+  c.rotate(sprite.turn);
+  c.translate(-sprite.grip[0], -sprite.grip[1]);
+  c.drawImage(art, 0, 0, 16, 16);
   c.restore();
 }
 
@@ -314,8 +311,8 @@ export function drawIcon(canvas: HTMLCanvasElement, id: WeaponId, flip = false):
   const w = weapon(id);
   const r = BALL_RADIUS;
   const a = -0.75;
-  // The unarmed duplicator gets the same frame as a sword so it isn't drawn huge.
-  const len = r + (w.duplicator ? 72 : baseWeaponReach(w) * (w.artScale ?? 1));
+  // The unarmed duplicator gets about a sword's frame so it isn't drawn huge.
+  const len = r + (w.duplicator ? 30 : baseWeaponReach(w));
   const pad = 9;
   const tipX = Math.cos(a) * len;
   const tipY = Math.sin(a) * len;

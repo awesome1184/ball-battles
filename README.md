@@ -1,6 +1,6 @@
 # Ball Battles
 
-Two balls with weapons bounce around a box until one of them is out of HP. One fight a day, the same for everyone in the subreddit. You bet coins on a side before you watch, and the payout lands the next time you come back.
+Two balls with weapons bounce around a box until one of them is out of HP. One fight a day, the same for everyone in the subreddit. When today's fight ends, the book opens on tomorrow's, and your ticket pays out when you watch that fight.
 
 Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app (interactive post + server + Redis), and there's also a standalone build that runs entirely in the browser for testing.
 
@@ -9,8 +9,8 @@ Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app
 - At 00:00 UTC the app posts that day's fight and pins it. The matchup comes from the date.
 - The server picks the actual fight: it simulates 500 seeded tries of the matchup, keeps the knockouts that finish inside two minutes, and takes the most exciting one (scored from HP damage in 5-second windows, nothing weapon-specific). The seeds include a secret generated at install time, so nobody can run the search themselves and peek at the winner.
 - Players back a side. Odds come from how many people are on each side (0.78 ÷ share, clamped to 1.12–2.65) and lock when you place the bet.
-- Watching closes the book for you. If you watch without betting, you sit that day out.
-- Bets settle on your next visit after the day ends. There's a little slip that says how it went.
+- Bets are always on tomorrow's fight. The book opens for you once you've watched today's, and closes at 00:00 UTC. Upgrades chipped in before then still count, so backers can push their side.
+- A ticket settles the moment you watch its fight (or on your next visit after that day, if you never do). There's a little slip that says how it went.
 - Coins also go into the armory: one community pot per weapon per stat. Pots level up on a square curve, and the levels are frozen into each day's fight at midnight, so whatever people chip in today shows up tomorrow.
 - A comment on the new post recaps yesterday: who won, how the crowd bet, the biggest payout.
 
@@ -20,7 +20,7 @@ The fight engine is deterministic. The server only sends a seed, and every clien
 
 Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance and Duplicator. Each one grows in its own way with every hit (Sword +1 damage, Bow +1 arrow a volley, Trident's whirlpool pulls harder, and so on). Numbers live in `src/shared/engine/weapons.ts`.
 
-`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight and hit harder; every melee weapon's cooldown was tuned by `tools/tune.ts` toward even matchups. Current numbers at base stats, 50 fights per pair on fresh seeds: Trident 58.8%, Spear 53.4%, Bow 51.6%, Chakram 51%, Dagger 49.6%, Lance 48.4%, Axe 48%, Duplicator 48%, Sword 47.8%, Hammer 46.6%, Scythe 45.6%. 6 fights hit the time cap (Axe and Trident against Bow). Older reports from the single-file version are in `docs/balance-history/`.
+`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: weapons are short like Earclacks' (Sword's tip at about 2.2 ball radii, the rest a bit longer, capped at 60px with upgrades); Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight; every weapon's main timer was tuned by `tools/tune.ts` toward even matchups. Current numbers at base stats, 50 fights per pair on fresh seeds: Bow 57.6%, Duplicator 53.2%, Sword 52.4%, Trident 52.4%, Spear 51.2%, Dagger 50.2%, Lance 48.8%, Hammer 47.2%, Chakram 46.8%, Scythe 45.8%, Axe 43.2%. 6 fights hit the time cap. Older reports from the single-file version are in `docs/balance-history/`.
 
 ## Running it
 
@@ -80,4 +80,4 @@ tools/tune.ts        nudges cooldowns toward 50% win rates
 
 ## Credits
 
-Impact sounds by Kenney (CC0), see `src/client/sfx/`. Fonts: Barlow Condensed and Courier Prime (SIL OFL), bundled through Fontsource. Weapon sprites are drawn in code in `src/client/render/sprites.ts`.
+Impact sounds by Kenney (CC0), see `src/client/sfx/`. Fonts: Barlow Condensed and Courier Prime (SIL OFL), bundled through Fontsource. Weapon sprites are tiles from Kenney's 1-Bit Pack (CC0), stored in `src/client/render/sprites.ts` and stretched to each weapon's hit length.

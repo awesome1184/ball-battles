@@ -41,17 +41,16 @@ function Splash() {
   const past = data ? data.date < data.today : false;
   const bets = data ? data.pool.backers.left + data.pool.backers.right : 0;
 
-  let label = 'Bet, then watch';
+  let label = 'Watch today’s fight';
   if (past) label = 'Watch it';
-  else if (data?.watched) label = 'Replay';
-  else if (data?.bet) label = 'Watch the fight';
+  else if (data?.watched) label = 'Bet on tomorrow';
 
-  let line = 'Pick a side before you watch. Winners get paid tomorrow.';
-  if (data?.payoutWaiting) line = 'Yesterday’s ticket has been settled. Come and see.';
-  else if (past) line = `Fight no. ${data?.number} from ${prettyDate(date)}. Betting’s closed.`;
-  else if (data?.bet) line = `You have ${money(data.bet.amount)} on ${weapon(data.bet.side === 'left' ? m.left : m.right).name}.`;
-  else if (data?.watched) line = 'You’ve seen this one. New fight at 00:00 UTC.';
-  else if (bets > 0) line = `${bets} bet${bets === 1 ? '' : 's'} in so far.`;
+  let line = 'Watch the fight, then bet on tomorrow’s.';
+  if (data?.payoutWaiting) line = 'An old ticket has been settled. Come and see.';
+  else if (past) line = `Fight no. ${data?.number} from ${prettyDate(date)}.`;
+  else if (data?.bet && !data.watched) line = `You have ${money(data.bet.amount)} on ${weapon(data.bet.side === 'left' ? m.left : m.right).name}. It pays when you watch.`;
+  else if (data?.watched) line = 'You’ve seen this one. Tomorrow’s book closes at 00:00 UTC.';
+  else if (bets > 0) line = `${bets} ticket${bets === 1 ? '' : 's'} riding on this one.`;
 
   return (
     <main className="splash">
