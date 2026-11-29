@@ -1,7 +1,4 @@
 import './styles.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
 
 import { StrictMode, useEffect, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,7 +9,7 @@ import { prettyDate, todayKey } from '../shared/engine/date.ts';
 import { weapon } from '../shared/engine/weapons.ts';
 import { clientNow, getApi } from './lib/api.ts';
 import { BallIcon } from './ui/BallIcon.tsx';
-import { money } from './ui/format.ts';
+import { colors, money } from './ui/format.ts';
 
 function postDate(): string {
   const d = context?.postData?.date;
@@ -47,8 +44,8 @@ function Splash() {
   else if (data?.bet) label = 'Watch the fight';
 
   let line = 'Pick a side before you watch. Winners get paid tomorrow.';
-  if (data?.payoutWaiting) line = 'Yesterday’s ticket has been settled. Come and see.';
-  else if (past) line = `Fight no. ${data?.number} from ${prettyDate(date)}. Betting’s closed.`;
+  if (data?.payoutWaiting) line = 'Yesterday’s bet has been settled. Come and see how it went.';
+  else if (past) line = `Fight #${data?.number} from ${prettyDate(date)}. Betting’s closed.`;
   else if (data?.bet) line = `You have ${money(data.bet.amount)} on ${weapon(data.bet.side === 'left' ? m.left : m.right).name}.`;
   else if (data?.watched) line = 'You’ve seen this one. New fight at 00:00 UTC.';
   else if (bets > 0) line = `${bets} bet${bets === 1 ? '' : 's'} in so far.`;
@@ -57,13 +54,9 @@ function Splash() {
     <main className="splash">
       <header className="mast">
         <div>
-          <h1 className="wordmark">
-            Ball<i />
-            <i />
-            Battles
-          </h1>
+          <h1 className="wordmark">Ball Battles</h1>
           <p className="issue">
-            {data ? `No. ${data.number} · ` : ''}
+            {data ? `Fight #${data.number} · ` : ''}
             {prettyDate(date)}
           </p>
         </div>
@@ -75,15 +68,15 @@ function Splash() {
         )}
       </header>
       <div className="bill">
-        <div className="bill-side">
+        <div className="bill-side" style={colors(m.left)}>
           <BallIcon id={m.left} size={150} label={left.name} />
-          <span className="bill-name red">{left.name}</span>
+          <span className="bill-name">{left.name}</span>
           <span className="bill-odds num">{data ? `${data.pool.odds.left.toFixed(2)}×` : ' '}</span>
         </div>
-        <span className="bill-v">v</span>
-        <div className="bill-side">
+        <span className="bill-v">vs</span>
+        <div className="bill-side" style={colors(m.right)}>
           <BallIcon id={m.right} size={150} flip label={right.name} />
-          <span className="bill-name blue">{right.name}</span>
+          <span className="bill-name">{right.name}</span>
           <span className="bill-odds num">{data ? `${data.pool.odds.right.toFixed(2)}×` : ' '}</span>
         </div>
       </div>

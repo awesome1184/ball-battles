@@ -8,8 +8,8 @@ import type { Api } from '../lib/api.ts';
 import { sfx, unlock } from '../lib/sound.ts';
 import type { FightPlayer } from '../render/player.ts';
 import { Arena } from './Arena.tsx';
-import { clock, money, untilNext } from './format.ts';
-import { Ticket } from './Ticket.tsx';
+import { BallIcon } from './BallIcon.tsx';
+import { clock, colors, money, untilNext } from './format.ts';
 
 type Props = {
   api: Api;
@@ -25,11 +25,11 @@ function PayoutSlip({ p, onDone }: { p: Payout; onDone: () => void }) {
   const pick = weapon(p.pick).name;
   const winner = weapon(p.winner).name;
   return (
-    <section className="payout" aria-live="polite">
-      <p className="lead">{p.won ? `${pick} came through. +${money(p.payout)}` : `${winner} won. Your ${pick} ticket is dust.`}</p>
+    <section className="box payout" aria-live="polite">
+      <p className="lead">{p.won ? `${pick} came through. +${money(p.payout)} coins` : `${winner} won. Your bet on ${pick} didn’t.`}</p>
       <p className="note">
         {prettyDate(p.date)}: {money(p.wager)} on {pick} at {p.odds.toFixed(2)}.
-        {p.others > 0 && ` ${p.others} older ticket${p.others > 1 ? 's' : ''} settled too${p.othersPaid ? `, paying ${money(p.othersPaid)}` : ''}.`}
+        {p.others > 0 && ` ${p.others} older bet${p.others > 1 ? 's' : ''} settled too${p.othersPaid ? `, paying ${money(p.othersPaid)}` : ''}.`}
       </p>
       <button type="button" className="linkish" onClick={onDone}>
         Put it away
@@ -48,8 +48,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const [stake, setStake] = useState(50);
   const [busy, setBusy] = useState(false);
   const [fast, setFast] = useState(false);
-  const [justEnded, setJustEnded] = useState(false);
-
+  
   const past = state.date < state.today;
   const me = state.me;
   const lw = weapon(state.left);
@@ -70,7 +69,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
     p.speed = fast ? 2 : 1;
     p.start({ left: f.left, right: f.right, seed: f.seed, levels: f.levels });
     setPhase('playing');
-    setJustEnded(false);
   };
 
   const watchNow = async (): Promise<void> => {
@@ -99,7 +97,6 @@ export function FightTab({ api, state, setState, toast }: Props) {
 
   const onEnd = (sim: Sim): void => {
     setPhase('done');
-    setJustEnded(true);
     if (fight && sim.winner && sim.winner !== fight.winner) {
       console.warn('ball-battles: replay disagreed with the server', sim.winner, fight.winner);
     }
@@ -161,7 +158,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
       </div>
 
       {confirm && (
-        <div className="confirm" role="alert">
+        <div className="confirm box" role="alert">
           You haven’t bet. Once you’ve seen the fight, the book closes for you until tomorrow.
           <div className="confirm-row">
             <button type="button" className="btn small" onClick={() => void watchNow()}>
@@ -175,16 +172,14 @@ export function FightTab({ api, state, setState, toast }: Props) {
       )}
 
       {winner && fight && (
-        <p className="verdict">
-          {winner.name} wins in {clock(fight.seconds)}
+        <p className="verdict" style={colors(winner.id)}>
+          <span className="fc">{winner.name}</span> wins in {clock(fight.seconds)}
           <small>
             {past
-              ? `Fight no. ${state.number}, ${prettyDate(state.date)}. Today’s fight is in today’s post.`
+              ? `Fight #${state.number}, ${prettyDate(state.date)}. Today’s fight is in today’s post.`
               : myPick
-                ? myPick.id === winner.id
-                  ? `Your ticket pays ${money(Math.floor(state.bet!.amount * state.bet!.odds))}. It lands in your purse next time you drop by.`
-                  : `Your ${money(state.bet!.amount)} on ${myPick.name} is gone. Next fight in ${untilNext(state.msToNext)}.`
-                : `No money on this one. Next fight in ${untilNext(state.msToNext)}.`}
+                ? `Next fight in ${untilNext(state.msToNext)}.`
+                : `No coins on this one. Next fight in ${untilNext(state.msToNext)}.`}
           </small>
         </p>
       )}
@@ -192,9 +187,9 @@ export function FightTab({ api, state, setState, toast }: Props) {
       {showBook && (
         <section>
           <h2 className="kicker">
-            The book
+            Who wins?
             <small>
-              {betCount === 1 ? '1 bet' : `${betCount} bets`} in · {state.bet || !state.open ? 'closed for you' : 'closes when you watch'}
+              {betCount === 1 ? '1 bet' : `${betCount} bets`} so far · {state.bet || !state.open ? 'closed for you' : 'closes when you watch'}
             </small>
           </h2>
           <div className="tote">
@@ -205,6 +200,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
                 <button
                   key={side}
                   type="button"
+                  style={colors(w.id)}
                   aria-pressed={chosen}
                   disabled={!state.open || !!state.bet || !me}
                   onClick={() => {
@@ -212,33 +208,42 @@ export function FightTab({ api, state, setState, toast }: Props) {
                     sfx.tick();
                   }}
                 >
-                  <span className={`tote-name ${chosen ? '' : side === 'left' ? 'red' : 'blue'}`}>{w.name}</span>
-                  <span className="tote-odds num">{(state.bet?.side === side ? state.bet.odds : state.pool.odds[side]).toFixed(2)}</span>
+                  <BallIcon id={w.id} size={44} flip={side === 'right'} />
+                  <span className="tote-name">{w.name}</span>
+                  <span className="tote-odds num">{(state.bet?.side === side ? state.bet.odds : state.pool.odds[side]).toFixed(2)}×</span>
                   <span className="tote-sub">
-                    {state.pool.backers[side]} backing · {money(state.pool.coins[side])} staked
+                    {state.pool.backers[side]} backing, {money(state.pool.coins[side])} coins
                   </span>
                 </button>
               );
             })}
           </div>
           <div className="split" aria-hidden="true">
-            <span style={{ width: `${shareL}%` }} />
-            <span style={{ width: `${100 - shareL}%` }} />
+            <span style={{ width: `${shareL}%`, background: lw.ball }} />
+            <span style={{ width: `${100 - shareL}%`, background: rw.ball }} />
           </div>
 
           {state.bet ? (
-            <Ticket
-              number={state.number}
-              date={state.date}
-              bet={state.bet}
-              left={state.left}
-              right={state.right}
-              winner={winner?.id ?? null}
-              pop={justEnded}
-              owner={me?.name ?? null}
-            />
+            <div className="box slip" style={colors(myPick!.id)}>
+              <div className="slip-top">
+                <span>Your bet</span>
+                <span>locked at {state.bet.odds.toFixed(2)}×</span>
+              </div>
+              <div className="slip-main">
+                {money(state.bet.amount)} on <span className="fc">{myPick!.name}</span>
+              </div>
+              {winner ? (
+                <div className="slip-result" style={{ color: winner.id === myPick!.id ? '#18833a' : '#c0392b' }}>
+                  {winner.id === myPick!.id ? `Won. ${money(Math.floor(state.bet.amount * state.bet.odds))} coins, paid on your next visit.` : 'Lost.'}
+                </div>
+              ) : (
+                <div className="note" style={{ marginTop: 0 }}>
+                  Pays {money(Math.floor(state.bet.amount * state.bet.odds))} if {myPick!.name} wins. Paid on your next visit.
+                </div>
+              )}
+            </div>
           ) : !me ? (
-            <div className="confirm">
+            <div className="confirm box">
               Log in to bet coins on it. You can still watch.
               <div className="confirm-row">
                 <button type="button" className="btn small" onClick={() => showLoginPrompt()}>

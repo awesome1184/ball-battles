@@ -1,5 +1,6 @@
 // Plays a fight on a canvas: steps the shared engine at a fixed 60 Hz, turns
-// its events into sparks, labels and sounds, and draws everything.
+// its events into sparks and sounds, freezes the frame for a beat on every
+// hit and parry, and draws the whole thing like a weapon-ball video.
 
 import { ARENA, createSim, step, STEP, type FightSetup, type Sim, type SimEvent } from '../../shared/engine/sim.ts';
 import type { WeaponId } from '../../shared/engine/weapons.ts';
@@ -10,17 +11,17 @@ import {
   drawArrow,
   drawBall,
   drawCue,
+  drawHeader,
+  drawStats,
   drawWhirlpool,
-  FONT,
-  INK,
-  PAPER,
+  drawWinner,
+  FRAME,
   previewFighter,
-  VIEW,
+  statLines,
   type Cue
 } from './draw.ts';
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number };
-type Label = { x: number; y: number; text: string; color: string; life: number; max: number; big: boolean };
 
 export type PlayerHooks = {
   onFrame?: (sim: Sim) => void;
@@ -29,20 +30,22 @@ export type PlayerHooks = {
 
 const rand = Math.random;
 
+/** How long the picture holds on an impact, in seconds of real time. */
+const HOLD = { hit: 0.05, big: 0.12, crit: 0.2, parry: 0.07, ko: 0.45 };
+
 export class FightPlayer {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private hooks: PlayerHooks;
   sim: Sim | null = null;
-  private preview: { left: WeaponId; right: WeaponId } | null = null;
+  private matchup: { left: WeaponId; right: WeaponId } = { left: 'sword', right: 'dagger' };
   private raf = 0;
   private last = 0;
   private acc = 0;
   private after = 0;
+  private hold = 0;
   private sparks: Spark[] = [];
-  private labels: Label[] = [];
   private cues: Cue[] = [];
-  private shake = 0;
   speed = 1;
   muted = false;
 
@@ -59,18 +62,18 @@ export class FightPlayer {
   showPreview(left: WeaponId, right: WeaponId): void {
     this.stop();
     this.sim = null;
-    this.preview = { left, right };
+    this.matchup = { left, right };
     this.draw();
   }
 
   start(setup: FightSetup): void {
     this.stop();
-    this.preview = null;
+    this.matchup = { left: setup.left, right: setup.right };
     this.sim = createSim({ ...setup, emit: true });
     this.sparks = [];
-    this.labels = [];
     this.cues = [];
     this.after = 0;
+    this.hold = 0.35;
     this.acc = 0;
     this.last = 0;
     if (!this.muted) sfx.bell();
@@ -90,8 +93,6 @@ export class FightPlayer {
   skip(): void {
     const sim = this.sim;
     if (!sim || !sim.active) return;
-    const muted = this.muted;
-    this.muted = true;
     let n = 0;
     while (sim.active && n < 60 * 900) {
       step(sim);
@@ -99,20 +100,24 @@ export class FightPlayer {
       n++;
     }
     this.sparks = [];
-    this.labels = [];
     this.cues = [];
+    const muted = this.muted;
+    this.muted = true;
     this.consume(sim);
     this.muted = muted;
+    if (!muted) sfx.ko();
+    this.hold = 0;
     this.after = 0.6;
   }
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const px = Math.max(1, Math.round(rect.width * dpr));
-    if (this.canvas.width !== px || this.canvas.height !== px) {
-      this.canvas.width = px;
-      this.canvas.height = px;
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round((rect.width * dpr * FRAME.h) / FRAME.w));
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
     }
     this.draw();
   }
@@ -126,22 +131,30 @@ export class FightPlayer {
     if (!this.last) this.last = time;
     const dt = Math.min(0.05, (time - this.last) / 1000);
     this.last = time;
-    if (sim.active) {
+    if (this.hold > 0) {
+      // Freeze frame: nothing moves, not even the sparks.
+      this.hold -= dt;
+    } else if (sim.active) {
       this.acc += dt * this.speed;
       let n = 0;
       while (this.acc >= STEP && n < 24 && sim.active) {
         step(sim);
         this.acc -= STEP;
         n++;
+        this.consume(sim);
+        if (this.hold > 0) {
+          this.acc = 0;
+          break;
+        }
       }
-      this.consume(sim);
+      this.animate(dt);
     } else {
       this.after += dt;
+      this.animate(dt);
     }
-    this.animate(dt);
     this.draw();
     this.hooks.onFrame?.(sim);
-    if (!sim.active && this.after > 1.4 && !this.sparks.length) {
+    if (!sim.active && this.after > 1.6 && !this.sparks.length) {
       this.raf = 0;
       this.hooks.onEnd?.(sim);
       return;
@@ -152,15 +165,14 @@ export class FightPlayer {
   private burst(x: number, y: number, color: string, count: number, force = 1): void {
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2;
-      const s = (35 + rand() * 190) * force;
-      this.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + rand() * 0.55, max: 0.9, color, size: 2 + rand() * 3.5 });
+      const s = (40 + rand() * 170) * force;
+      this.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + rand() * 0.35, max: 0.6, color, size: 3 + rand() * 3 });
     }
   }
 
-  private say(x: number, y: number, text: string, color: string, big = false): void {
-    // Labels that would stack on the same spot get nudged up instead.
-    for (const l of this.labels) if (Math.abs(l.x - x) < 30 && Math.abs(l.y - y) < 12 && l.life > l.max * 0.5) y -= 14;
-    this.labels.push({ x, y, text, color, life: big ? 1.4 : 0.85, max: big ? 1.4 : 0.85, big });
+  private freeze(seconds: number): void {
+    // At 2x the holds shrink too, but never vanish.
+    this.hold = Math.max(this.hold, seconds / Math.sqrt(this.speed));
   }
 
   private consume(sim: Sim): void {
@@ -175,30 +187,19 @@ export class FightPlayer {
         const dx = e.tx - e.ax;
         const dy = e.ty - e.ay;
         const d = Math.hypot(dx, dy) || 1;
-        this.burst(e.tx - (dx / d) * e.tr * 0.65, e.ty - (dy / d) * e.tr * 0.65, e.color, e.crit ? 18 : 9, e.crit ? 1.3 : 1);
+        this.burst(e.tx - (dx / d) * e.tr * 0.65, e.ty - (dy / d) * e.tr * 0.65, e.color, e.crit ? 14 : 7, e.crit ? 1.3 : 1);
         this.cues.push({ x: e.tx, y: e.ty, angle: Math.atan2(dy, dx), weaponId: e.weaponId, color: e.color, life: 0.24, max: 0.24 });
-        const n = Number.isInteger(e.amount) ? String(e.amount) : e.amount.toFixed(1);
-        this.say(e.tx, e.ty - 26, `-${n}`, INK, e.amount >= 8);
-        if (e.crit) this.say(e.tx, e.ty - 50, 'crit', '#b4432b', true);
-        if (e.amount >= 6) this.shake = Math.min(7, 2 + e.amount * 0.35);
+        this.freeze(e.crit ? HOLD.crit : e.amount >= 8 ? HOLD.big : HOLD.hit);
         if (loud) sfx.hit(e.weaponId, e.count, e.crit);
         break;
       }
-      case 'growth':
-        this.say(e.x, e.y, e.text, e.color);
-        break;
       case 'parry':
-        this.burst(e.x, e.y, '#f0c242', 12);
-        this.say(e.tx, e.ty - 44, 'parry', '#a77b06');
-        if (loud) sfx.parry();
-        break;
       case 'clash':
-        this.burst(e.x, e.y, '#f0c242', 10);
-        this.say(e.x, e.y - 14, 'clang', '#a77b06');
-        if (loud) sfx.clash();
+        this.burst(e.x, e.y, '#f0c242', 9);
+        this.freeze(HOLD.parry);
+        if (loud) (e.type === 'parry' ? sfx.parry() : sfx.clash());
         break;
       case 'shot':
-        this.burst(e.x, e.y, e.color, 3, 0.5);
         if (loud) sfx.shot();
         break;
       case 'wall':
@@ -208,65 +209,46 @@ export class FightPlayer {
         if (loud) sfx.bump(e.speed);
         break;
       case 'clone':
-        this.burst(e.x, e.y, '#e65ad2', 10);
-        this.say(e.x, e.y - 34, '+1 copy', '#b2329e');
-        break;
-      case 'swarm-down':
-        this.say(e.x, e.y - 46, 'original down', '#b2329e', true);
+        this.burst(e.x, e.y, '#e65ad2', 8);
         break;
       case 'charge':
-        this.burst(e.x, e.y, '#e9cf55', 8, 0.7);
-        this.say(e.x, e.y - 48, 'charge', '#8a7408');
-        break;
-      case 'charge-end':
-        break;
-      case 'poison':
-        this.say(e.x, e.y, `-${e.dps.toFixed(2)}/s`, '#3f8f3a');
+        this.burst(e.x, e.y, '#e9cf55', 6, 0.6);
         break;
       case 'ko':
-        this.burst(e.x, e.y, e.color, 40, 1.5);
-        this.shake = 9;
+        this.burst(e.x, e.y, e.color, 30, 1.4);
+        this.freeze(HOLD.ko);
         if (loud) sfx.ko();
         break;
-      case 'overtime':
+      default:
         break;
     }
   }
 
   private animate(dt: number): void {
-    const g = 520;
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i]!;
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += g * 0.2 * dt;
-      p.vx *= 0.97;
+      p.vy += 110 * dt;
+      p.vx *= 0.96;
       if (p.life <= 0) this.sparks.splice(i, 1);
-    }
-    for (let i = this.labels.length - 1; i >= 0; i--) {
-      const t = this.labels[i]!;
-      t.life -= dt;
-      t.y -= 24 * dt;
-      if (t.life <= 0) this.labels.splice(i, 1);
     }
     for (let i = this.cues.length - 1; i >= 0; i--) {
       const c = this.cues[i]!;
       c.life -= dt;
       if (c.life <= 0) this.cues.splice(i, 1);
     }
-    this.shake = Math.max(0, this.shake - dt * 30);
   }
 
   draw(): void {
     const c = this.ctx;
-    const size = this.canvas.width;
-    const scale = size / VIEW.w;
-    const sx = this.shake ? (rand() - 0.5) * this.shake : 0;
-    const sy = this.shake ? (rand() - 0.5) * this.shake : 0;
-    c.setTransform(scale, 0, 0, scale, (-VIEW.x + sx) * scale, (-VIEW.y + sy) * scale);
-    c.clearRect(VIEW.x - 20, VIEW.y - 20, VIEW.w + 40, VIEW.h + 40);
+    const scale = this.canvas.width / FRAME.w;
+    c.setTransform(scale, 0, 0, scale, -FRAME.x * scale, -FRAME.y * scale);
     drawArenaFloor(c);
+    const { left, right } = this.matchup;
+    drawHeader(c, left, right);
+
     c.save();
     c.beginPath();
     c.rect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
@@ -278,29 +260,26 @@ export class FightPlayer {
       for (const p of this.sparks) {
         c.globalAlpha = Math.max(0, Math.min(1, p.life / p.max));
         c.fillStyle = p.color;
-        c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        c.beginPath();
+        c.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+        c.fill();
       }
       c.globalAlpha = 1;
       for (const cue of this.cues) drawCue(c, cue);
       for (const f of sim.fighters) if (f.hp > 0) drawBall(c, f);
-      for (const t of this.labels) {
-        c.globalAlpha = Math.max(0, Math.min(1, (t.life / t.max) * 1.6));
-        c.font = `${t.big ? 700 : 600} ${t.big ? 19 : 15}px ${FONT}`;
-        c.textAlign = 'center';
-        c.lineJoin = 'round';
-        c.lineWidth = 3.5;
-        c.strokeStyle = PAPER;
-        c.strokeText(t.text, t.x, t.y);
-        c.fillStyle = t.color;
-        c.fillText(t.text, t.x, t.y);
-      }
-      c.globalAlpha = 1;
-    } else if (this.preview) {
-      // Squared up, weapons raised.
-      drawBall(c, previewFighter(this.preview.left, 280, 420, -1.2));
-      drawBall(c, previewFighter(this.preview.right, 460, 420, Math.PI + 1.2));
+      if (!sim.active && sim.winnerWeapon) drawWinner(c, sim.winnerWeapon, Math.min(1, this.after * 3 + (this.hold > 0 ? 0 : 0.2)));
+    } else {
+      drawBall(c, previewFighter(left, 280, 420, -1.2));
+      drawBall(c, previewFighter(right, 460, 420, Math.PI + 1.2));
     }
     c.restore();
     drawArenaWalls(c);
+
+    const teams = sim?.teams;
+    drawStats(
+      c,
+      { id: left, lines: statLines(teams?.left ?? [], teams?.right ?? [], left) },
+      { id: right, lines: statLines(teams?.right ?? [], teams?.left ?? [], right) }
+    );
   }
 }

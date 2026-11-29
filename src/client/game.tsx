@@ -1,10 +1,4 @@
 import './styles.css';
-import '@fontsource/barlow-condensed/500.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
-import '@fontsource/courier-prime/400.css';
-import '@fontsource/courier-prime/700.css';
 
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -135,13 +129,9 @@ function App() {
     <main className="page" key={day}>
       <header className="mast">
         <div>
-          <h1 className="wordmark">
-            Ball<i />
-            <i />
-            Battles
-          </h1>
+          <h1 className="wordmark">Ball Battles</h1>
           <p className="issue">
-            No. {state.number} · {weekdayName(state.date)} {prettyDate(state.date)}
+            Fight #{state.number} · {weekdayName(state.date)} {prettyDate(state.date)}
           </p>
         </div>
         <div className="purse">
