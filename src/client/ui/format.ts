@@ -26,7 +26,7 @@ export function statLine(team: Fighter[], foes: Fighter[], id: WeaponId): string
     case 'sword':
       return `dmg ${fix(f?.combatDamage ?? 1)}`;
     case 'dagger':
-      return `spin ${fix(f?.spin ?? w.spin * RULES.spinMultiplier)}`;
+      return `attack speed ${Math.round((f?.spinGrowth ?? 1) * 10)}`;
     case 'spear':
       return `dmg ${fix(f?.combatDamage ?? 1)} · ${Math.round(f ? f.reach * f.weaponScale : 36)}px`;
     case 'axe':

@@ -1,6 +1,8 @@
 # Earclacks weapon balls: measurements
 
-Numbers measured frame by frame from three Earclacks shorts, for matching Ball Battles' fight rules to the videos. Nothing in the game uses these yet.
+Numbers measured frame by frame from three Earclacks shorts, for matching Ball Battles' fight rules to the videos.
+
+**In the game now** (`RULES`, `BALANCE.dagger` and `BALL_RADIUS` in `src/shared/engine/weapons.ts`): ball size (22 px radius), gravity (720 px/s²), a 0.2 s freeze of the whole fight on every hit and parry, Sword's spin (8 rad/s, with every other weapon keeping its old ratio to Sword), Dagger's +10 attack speed per hit with no practical cap, and arrows that fly straight. Weapon lengths, Crossbow (not in the roster) and everything marked unknown are unchanged.
 
 Clips (480×854, 30 fps, downloaded from YouTube Shorts; not stored in the repo):
 

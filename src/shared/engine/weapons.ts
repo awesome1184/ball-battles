@@ -33,7 +33,8 @@ export type Weapon = {
 };
 
 export const STARTING_HP = 100;
-export const BALL_RADIUS = 30;
+/** 1/7.6 of the arena width, as measured in Earclacks' videos (docs/earclacks). */
+export const BALL_RADIUS = 22;
 
 export const WEAPONS: readonly Weapon[] = [
   {
@@ -183,12 +184,20 @@ export function isWeaponId(id: unknown): id is WeaponId {
   return typeof id === 'string' && WEAPONS.some((w) => w.id === id);
 }
 
+// Measured from Earclacks' videos and scaled to this 336px arena; see
+// docs/earclacks/MEASUREMENTS.md.
 export const RULES = {
-  spinMultiplier: 1.5,
+  /** Sword spins 1.27 rev/s (8 rad/s) in the videos; every weapon keeps its ratio to Sword. */
+  spinMultiplier: 8 / 2.2,
   overtimeStart: 40,
-  gravity: 520,
+  /** ≈ 2.1 arena widths/s². */
+  gravity: 720,
+  /** Spin cap for everything except Dagger, and Hammer's damage cap. */
   maxSpin: 32,
-  impactFrame: 0.05
+  /** Dagger has no cap in the videos; this one only keeps the maths sane. */
+  daggerMaxSpin: 640,
+  /** Every hit and parry freezes the whole fight for 6 frames at 30 fps. */
+  hitFreeze: 0.2
 };
 
 export const WEAPON_BASE_LENGTH = 96;
@@ -196,7 +205,7 @@ export const WEAPON_MAX_LENGTH = 102;
 
 export const BALANCE = {
   sword: { damage: 1, damagePerHit: 1 },
-  dagger: { damage: 1.12, cooldown: 0.82, speedGrowth: 0.08 },
+  dagger: { damage: 1.12, cooldown: 0.82, startAttackSpeed: 10, attackSpeedPerHit: 10, radPerAttackSpeed: 0.8 },
   spear: { cooldown: 0.85, reachPerHit: 0.1, damagePerHit: 0.5, visualWidth: 1.5 },
   axe: { critChancePerHit: 1, critDamagePerHit: 0.5 },
   hammer: { cooldown: 1.18, spinGrowth: 0.5, width: 0.82, windupRate: 1.25 },

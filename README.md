@@ -20,7 +20,7 @@ The fight engine is deterministic. The server only sends a seed, and every clien
 
 Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance and Duplicator. Each one grows in its own way with every hit (Sword +1 damage, Bow +1 arrow a volley, Trident's whirlpool pulls harder, and so on). Numbers live in `src/shared/engine/weapons.ts`.
 
-`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. Current numbers at base stats, 2,750 fights: Trident 88.8%, Sword 83.8%, Chakram 80.4%, Scythe 59.6%, Spear 54.2%, Lance 50%, Hammer 45.2%, Duplicator 37%, Dagger 26.6%, Axe 20.6%, Bow 3.8%. Bow still needs help. Older reports from the single-file version are in `docs/balance-history/`.
+`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Current numbers at base stats, 2,750 fights: Trident 90.8%, Sword 80.6%, Dagger 75.8%, Chakram 66%, Scythe 57%, Spear 56.6%, Lance 41.4%, Axe 37.2%, Hammer 20.2%, Duplicator 18.2%, Bow 2%. 21 fights hit the six-minute cap, mostly involving Bow or Duplicator. Older reports from the single-file version are in `docs/balance-history/`.
 
 ## Running it
 

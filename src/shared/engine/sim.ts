@@ -66,6 +66,7 @@ export type Fighter = {
   projectileCd: number;
   projectileVolleyAngle: number;
   angle: number;
+  prevAngle: number;
   hitCd: number;
   contactHitCd: number;
   parryCd: number;
@@ -131,6 +132,8 @@ export type Sim = {
   teamHits: Record<Side, number>;
   swarmCollapsed: Record<Side, boolean>;
   overtime: boolean;
+  /** Seconds of hit freeze left: nothing moves and no timers run. */
+  freeze: number;
   winner: Side | null;
   /** Set only when someone wins. */
   winnerWeapon: WeaponId | null;
@@ -159,7 +162,10 @@ function createFighter(w: Weapon, side: Side, rng: Rng, levels: StatLevels | und
   const launchX = (rng() < 0.5 ? -1 : 1) * (155 + rng() * 105);
   const launchY = (rng() < 0.5 ? -1 : 1) * (45 + rng() * 155);
   const spawnY = ARENA.y + ARENA.h * (0.42 + rng() * 0.16);
-  const spin = w.spin * RULES.spinMultiplier * (1 + bonus('spinSpeed'));
+  const spin =
+    w.id === 'dagger'
+      ? BALANCE.dagger.radPerAttackSpeed * BALANCE.dagger.startAttackSpeed * (1 + bonus('spinSpeed'))
+      : w.spin * RULES.spinMultiplier * (1 + bonus('spinSpeed'));
   const reach = baseWeaponReach(w);
   return {
     weapon: w,
@@ -201,6 +207,7 @@ function createFighter(w: Weapon, side: Side, rng: Rng, levels: StatLevels | und
     projectileQueueTimer: 0,
     projectileVolleyAngle: 0,
     angle: rng() * TAU,
+    prevAngle: 0,
     hitCd: 0.45 + rng() * 0.35,
     projectileCd: 0.7 + rng() * 0.5,
     contactHitCd: 0.2 + rng() * 0.25,
@@ -236,6 +243,7 @@ export function createSim(setup: FightSetup): Sim {
     teamHits: { left: 0, right: 0 },
     swarmCollapsed: { left: false, right: false },
     overtime: false,
+    freeze: 0,
     winner: null,
     winnerWeapon: null,
     events: [],
@@ -431,6 +439,7 @@ function tryParry(sim: Sim, attacker: Fighter, defender: Fighter): boolean {
   attacker.stagger = Math.max(attacker.stagger, 0.28);
   attacker.hitCd = Math.max(attacker.hitCd, 0.3);
   record(sim, 'parry', defender.side, 0);
+  sim.freeze = Math.max(sim.freeze, RULES.hitFreeze);
   emit(sim, { type: 'parry', x: (a.x2 + d.x2) * 0.5, y: (a.y2 + d.y2) * 0.5, tx: defender.x, ty: defender.y });
   return true;
 }
@@ -455,6 +464,7 @@ function weaponClash(sim: Sim, a: Fighter, b: Fighter): void {
   a.hitCd = Math.max(a.hitCd, 0.18);
   b.hitCd = Math.max(b.hitCd, 0.18);
   record(sim, 'clash', null, 0);
+  sim.freeze = Math.max(sim.freeze, RULES.hitFreeze);
   emit(sim, { type: 'clash', x: (sa.x2 + sb.x2) * 0.5, y: (sa.y2 + sb.y2) * 0.5, ax: a.x, ay: a.y, bx: b.x, by: b.y });
 }
 
@@ -469,8 +479,9 @@ function hitGrowth(sim: Sim, f: Fighter, target: Fighter): void {
       text = `dmg ${trim(f.combatDamage)}`;
       break;
     case 'dagger':
-      f.spinGrowth *= 1 + BALANCE.dagger.speedGrowth * m;
-      text = `spin ×${trim(f.spinGrowth)}`;
+      // Attack speed 10 → 20 → 30…, measured off the on-screen stat. spinGrowth is attack speed / 10.
+      f.spinGrowth += (BALANCE.dagger.attackSpeedPerHit / BALANCE.dagger.startAttackSpeed) * m;
+      text = `speed ${Math.round(f.spinGrowth * BALANCE.dagger.startAttackSpeed)}`;
       break;
     case 'spear':
       f.spearLength += BALANCE.spear.reachPerHit * m;
@@ -566,7 +577,7 @@ function strike(sim: Sim, attacker: Fighter, target: Fighter): boolean {
     tr: target.r
   });
   hitGrowth(sim, attacker, target);
-  target.stagger = Math.max(target.stagger, RULES.impactFrame);
+  sim.freeze = Math.max(sim.freeze, RULES.hitFreeze);
   return true;
 }
 
@@ -615,11 +626,39 @@ function endCharge(sim: Sim, f: Fighter): void {
   emit(sim, { type: 'charge-end', x: f.x, y: f.y });
 }
 
+/**
+ * Does f's weapon touch o anywhere along this step's swing? A fast Dagger
+ * turns several radians a step, so check the arc in small slices.
+ */
+function sweepHits(f: Fighter, o: Fighter): boolean {
+  const reach = f.reach * f.weaponScale;
+  const limit = o.r + f.width * f.weaponScale * 0.5 + 2;
+  let delta = f.angle - f.prevAngle;
+  if (delta > Math.PI) delta -= TAU;
+  if (delta < -Math.PI) delta += TAU;
+  const swing = Math.abs(f.spin / 60);
+  const slices = Math.min(64, Math.max(1, Math.ceil(swing / 0.2)));
+  // delta alone can't tell a full turn from none, so use the spin for the arc length.
+  const arc = swing > Math.PI ? swing * Math.sign(f.spinDirection) : delta;
+  for (let i = slices; i >= 1; i--) {
+    const a = f.angle - arc * (1 - i / slices);
+    const ux = dcos(a);
+    const uy = dsin(a);
+    const d = distPointSegment(o.x, o.y, f.x + ux * f.r, f.y + uy * f.r, f.x + ux * (f.r + reach), f.y + uy * (f.r + reach));
+    if (d < limit) return true;
+  }
+  return false;
+}
+
 export const STEP = 1 / 60;
 
 export function step(sim: Sim, dt = STEP): void {
   if (!sim.active) return;
   sim.elapsed += dt;
+  if (sim.freeze > 0) {
+    sim.freeze = Math.max(0, sim.freeze - dt);
+    return;
+  }
   const floor = ARENA.y + ARENA.h;
   sync(sim);
   const fs = sim.fighters;
@@ -711,8 +750,8 @@ export function step(sim: Sim, dt = STEP): void {
     } else {
       f.spin = f.baseSpin * f.spinGrowth * (f.weapon.id === 'bow' ? 4 : 1);
     }
-    // Faster than this and the 60 Hz hit test starts skipping past targets.
-    f.spin = Math.min(RULES.maxSpin, f.spin);
+    f.spin = Math.min(f.weapon.id === 'dagger' ? RULES.daggerMaxSpin : RULES.maxSpin, f.spin);
+    f.prevAngle = f.angle;
     if (f.stagger <= 0 && !(lance && f.lanceCharging)) {
       f.angle = (((f.angle + f.spin * dt * f.spinDirection) % TAU) + TAU) % TAU;
     }
@@ -739,11 +778,7 @@ export function step(sim: Sim, dt = STEP): void {
       if (f.weapon.projectile) {
         if (f.projectileQueue <= 0 && f.projectileCd <= 0 && o.hp > 0) fireVolley(sim, f);
       } else if (!f.weapon.duplicator && f.hitCd <= 0 && o.hp > 0) {
-        const reach = f.reach * f.weaponScale;
-        const ux = dcos(f.angle);
-        const uy = dsin(f.angle);
-        const d = distPointSegment(o.x, o.y, f.x + ux * f.r, f.y + uy * f.r, f.x + ux * (f.r + reach), f.y + uy * (f.r + reach));
-        if (d < o.r + f.width * f.weaponScale * 0.5 + 2) strike(sim, f, o);
+        if (sweepHits(f, o)) strike(sim, f, o);
       }
     }
   }
@@ -814,7 +849,6 @@ export function step(sim: Sim, dt = STEP): void {
   for (let i = sim.arrows.length - 1; i >= 0; i--) {
     const p = sim.arrows[i]!;
     p.life -= dt;
-    p.vy += RULES.gravity * 0.42 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.life <= 0 || p.x < ARENA.x || p.x > ARENA.x + ARENA.w || p.y > floor + 18) {
@@ -848,6 +882,7 @@ export function step(sim: Sim, dt = STEP): void {
       record(sim, 'parry', hit.side, 0);
       reverseSpin(hit);
       p.owner.stagger = Math.max(p.owner.stagger, 0.2);
+      sim.freeze = Math.max(sim.freeze, RULES.hitFreeze);
       emit(sim, { type: 'parry', x: p.x, y: p.y, tx: hit.x, ty: hit.y });
       sim.arrows.splice(i, 1);
       continue;
