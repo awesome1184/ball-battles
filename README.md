@@ -1,6 +1,6 @@
 # Ball Battles
 
-Two balls with weapons bounce around a box until one of them is out of HP, in the style of Earclacks' weapon-ball videos: square arena, flat balls with their HP inside, the matchup across the top, each weapon's growing stat underneath, and a freeze frame on every hit. One fight a day, the same for everyone in the subreddit. You bet coins on a side before you watch, and the payout lands the next time you come back.
+Two balls with weapons bounce around a box until one of them is out of HP. One fight a day, the same for everyone in the subreddit. You bet coins on a side before you watch, and the payout lands the next time you come back.
 
 Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app (interactive post + server + Redis), and there's also a standalone build that runs entirely in the browser for testing.
 
@@ -79,4 +79,4 @@ tools/balance.ts     round-robin balance run
 
 ## Credits
 
-The weapon-ball format comes from Earclacks' videos. Impact sounds by Kenney (CC0), see `src/client/sfx/`. Weapon sprites are drawn in code in `src/client/render/sprites.ts`.
+Impact sounds by Kenney (CC0), see `src/client/sfx/`. Fonts: Barlow Condensed and Courier Prime (SIL OFL), bundled through Fontsource. Weapon sprites are drawn in code in `src/client/render/sprites.ts`.

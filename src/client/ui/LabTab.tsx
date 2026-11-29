@@ -6,7 +6,6 @@ import { WEAPONS, weapon, type WeaponId } from '../../shared/engine/weapons.ts';
 import { unlock } from '../lib/sound.ts';
 import type { FightPlayer } from '../render/player.ts';
 import { Arena } from './Arena.tsx';
-import { colors } from './format.ts';
 import house from './house.json';
 
 type Tally = { a: WeaponId; b: WeaponId; runs: number; done: number; aWins: number; bWins: number; times: number[]; timeouts: number };
@@ -96,7 +95,7 @@ export function LabTab({ state }: { state: StateResponse }) {
   const order = house.order as WeaponId[];
   return (
     <div>
-      <h2 className="kicker" style={{ marginTop: 0 }}>
+      <h2 className="kicker" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
         Practice
         <small>your main against a random weapon, nothing at stake</small>
       </h2>
@@ -152,13 +151,13 @@ export function LabTab({ state }: { state: StateResponse }) {
       </div>
       {tally && (
         <div className="tally" aria-live="polite">
-          <div className="tally-row" style={colors(tally.a)}>
-            <span>{weapon(tally.a).name}</span>
+          <div className="tally-row">
+            <span className="red">{weapon(tally.a).name}</span>
             <Marks n={tally.aWins} />
             <span className="num">{tally.aWins}</span>
           </div>
-          <div className="tally-row" style={colors(tally.b)}>
-            <span>{weapon(tally.b).name}</span>
+          <div className="tally-row">
+            <span className="blue">{weapon(tally.b).name}</span>
             <Marks n={tally.bWins} />
             <span className="num">{tally.bWins}</span>
           </div>

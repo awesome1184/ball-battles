@@ -4,7 +4,7 @@ import { CHIP_IN, reachMaxed, STATS, statBonus, WEAPONS, weapon, type StatId, ty
 import type { Api } from '../lib/api.ts';
 import { sfx } from '../lib/sound.ts';
 import { BallIcon } from './BallIcon.tsx';
-import { colors, money } from './format.ts';
+import { money } from './format.ts';
 
 type Props = {
   api: Api;
@@ -70,7 +70,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
       </p>
       <div className="rack" role="group" aria-label="Weapons">
         {WEAPONS.map((x) => (
-          <button key={x.id} type="button" style={colors(x.id)} aria-pressed={x.id === id} onClick={() => setId(x.id)}>
+          <button key={x.id} type="button" aria-pressed={x.id === id} onClick={() => setId(x.id)}>
             <BallIcon id={x.id} size={56} />
             <b>{x.name}</b>
             <small>lv {total(x.id)}</small>
@@ -78,7 +78,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
         ))}
       </div>
 
-      <div className="spec" style={colors(id)}>
+      <div className="spec">
         <BallIcon id={id} size={92} label={w.name} />
         <div>
           <h2>{w.name}</h2>
@@ -92,7 +92,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
       </div>
 
       <h2 className="kicker">
-        Upgrades
+        The pots
         <small>{me ? `${money(CHIP_IN)} coins a go · you have ${money(me.coins)}` : 'log in to chip in'}</small>
       </h2>
       <div className="pots">
@@ -115,7 +115,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
                 {usable && slot && !maxed && ` ${money(slot.progress)} of ${money(slot.cost)} to the next level.`}
                 {maxed && ' Maxed out.'}
               </div>
-              <div className="bar" aria-hidden="true" style={colors(id)}>
+              <div className="ruler" aria-hidden="true">
                 <span style={{ width: `${usable ? fill : 0}%` }} />
               </div>
               <button
