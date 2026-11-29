@@ -102,6 +102,17 @@ The fan wikis say Dagger's per-hit gain started at 10 and was later cut to 5, th
 | Arrow speed | 1.5 widths/s | ≈ 500 px/s (game: 500, but with slight gravity) |
 | Ball diameter | 1/7.6 of the arena | ≈ 44 px (game: 60 px) |
 
+## What the game changed for balance
+
+The measured values set the physics (gravity, hit freeze, projectile speed, Sword spin). Raw, they left Trident at 91% and Bow at 2%, so the game departs from them here:
+
+- Dagger: +3.8 attack speed per hit, multiplied by 0.98 for each earlier hit, capped at 200 (current wiki rule, not the old +10 seen in the video).
+- Duplicator: a new clone every 11.6 s, copies the parent's current HP, at most 8 alive.
+- Bow: arrows travel straight at 500 px/s, 4.3 damage each, a new arrow every volley.
+- Cooldowns tuned per weapon with `tools/tune.ts` (values in `src/shared/engine/weapons.ts`).
+
+Result: every weapon between 45.6% and 58.8% across the round-robin.
+
 ## Still unknown
 
 - Knockback on hits, and what a parry does (push, spin reversal)

@@ -134,6 +134,7 @@ export type Sim = {
   overtime: boolean;
   /** Seconds of hit freeze left: nothing moves and no timers run. */
   freeze: number;
+  dupTimer: Record<Side, number>;
   winner: Side | null;
   /** Set only when someone wins. */
   winnerWeapon: WeaponId | null;
@@ -219,7 +220,7 @@ function createFighter(w: Weapon, side: Side, rng: Rng, levels: StatLevels | und
     flash: 0,
     spearLength: 1,
     hammerSpinSpeed: 1,
-    hammerMaxSpin: 1,
+    hammerMaxSpin: w.id === 'hammer' ? BALANCE.hammer.startMax : 1,
     poisonDps: 0,
     poisonSource: null,
     poisonPulse: 0,
@@ -244,6 +245,7 @@ export function createSim(setup: FightSetup): Sim {
     swarmCollapsed: { left: false, right: false },
     overtime: false,
     freeze: 0,
+    dupTimer: { left: 0, right: 0 },
     winner: null,
     winnerWeapon: null,
     events: [],
@@ -346,15 +348,31 @@ function collapseSwarm(sim: Sim, side: Side): void {
   emit(sim, { type: 'swarm-down', x: main.x, y: main.y });
 }
 
-function spawnClone(sim: Sim, side: Side): void {
-  const team = sim.teams[side];
-  const main = team.find((f) => f.main);
-  if (!main || main.hp <= 0 || team.length >= BALANCE.duplicator.cap) return;
-  const clone = cloneFighter(sim, main, team.length, main.maxHp);
-  record(sim, 'clone', side, 0);
+function spawnClone(sim: Sim, parent: Fighter): void {
+  const team = sim.teams[parent.side];
+  if (parent.hp <= 0 || team.length >= BALANCE.duplicator.cap) return;
+  const main = team.find((f) => f.main) ?? parent;
+  const clone = cloneFighter(sim, parent, team.length, main.maxHp);
+  // A copy is a copy: same HP the parent has right now, but none of its poison.
+  clone.hp = parent.hp;
+  clone.poisonDps = 0;
+  record(sim, 'clone', parent.side, 0);
   team.push(clone);
-  sync(sim);
   emit(sim, { type: 'clone', x: clone.x, y: clone.y });
+}
+
+/** Every few seconds every living Duplicator ball copies itself. */
+function duplicate(sim: Sim, dt: number): void {
+  for (const side of ['left', 'right'] as const) {
+    const team = sim.teams[side];
+    const main = team.find((f) => f.main);
+    if (!main || !main.weapon.duplicator || main.hp <= 0) continue;
+    sim.dupTimer[side] += dt;
+    if (sim.dupTimer[side] < BALANCE.duplicator.every) continue;
+    sim.dupTimer[side] -= BALANCE.duplicator.every;
+    for (const f of team.filter((x) => x.hp > 0)) spawnClone(sim, f);
+    sync(sim);
+  }
 }
 
 function seededRebound(sim: Sim, f: Fighter, maxAngle: number): void {
@@ -480,7 +498,11 @@ function hitGrowth(sim: Sim, f: Fighter, target: Fighter): void {
       break;
     case 'dagger':
       // Attack speed 10 → 20 → 30…, measured off the on-screen stat. spinGrowth is attack speed / 10.
-      f.spinGrowth += (BALANCE.dagger.attackSpeedPerHit / BALANCE.dagger.startAttackSpeed) * m;
+      {
+        const d = BALANCE.dagger;
+        const gain = d.attackSpeedPerHit * Math.pow(d.perHitDecay, f.hits - 1) * m;
+        f.spinGrowth = Math.min(d.maxAttackSpeed / d.startAttackSpeed, f.spinGrowth + gain / d.startAttackSpeed);
+      }
       text = `speed ${Math.round(f.spinGrowth * BALANCE.dagger.startAttackSpeed)}`;
       break;
     case 'spear':
@@ -524,9 +546,6 @@ function hitGrowth(sim: Sim, f: Fighter, target: Fighter): void {
       break;
     case 'duplicator':
       sim.teamHits[f.side] += 1;
-      if (sim.teamHits[f.side] % BALANCE.duplicator.hitsPerClone === 0 && sim.teams[f.side].length < BALANCE.duplicator.cap) {
-        spawnClone(sim, f.side);
-      }
       text = `${sim.teams[f.side].filter((x) => x.hp > 0).length}/${BALANCE.duplicator.cap}`;
       break;
   }
@@ -582,7 +601,7 @@ function strike(sim: Sim, attacker: Fighter, target: Fighter): boolean {
 }
 
 function volleyCooldown(f: Fighter): number {
-  return 1.65 * BALANCE.bow.cooldown * Math.max(0.2, 1 - f.projectileRateBonus) * f.delayMultiplier;
+  return BALANCE.bow.volleyEvery * Math.max(0.2, 1 - f.projectileRateBonus) * f.delayMultiplier;
 }
 
 function launchArrow(sim: Sim, f: Fighter, angle: number): void {
@@ -660,6 +679,7 @@ export function step(sim: Sim, dt = STEP): void {
     return;
   }
   const floor = ARENA.y + ARENA.h;
+  duplicate(sim, dt);
   sync(sim);
   const fs = sim.fighters;
 
@@ -863,7 +883,7 @@ export function step(sim: Sim, dt = STEP): void {
       if (!t.weapon.duplicator && t.parryCd <= 0) {
         const g = weaponSegment(t);
         const gd = distPointSegment(p.x, p.y, g.x1, g.y1, g.x2, g.y2);
-        if (gd < t.width * 0.5 + 5 && gd < best) {
+        if (gd < t.width * 0.5 + BALANCE.bow.guardSlack && gd < best) {
           hit = t;
           kind = 'parry';
           best = gd;

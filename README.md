@@ -20,7 +20,7 @@ The fight engine is deterministic. The server only sends a seed, and every clien
 
 Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance and Duplicator. Each one grows in its own way with every hit (Sword +1 damage, Bow +1 arrow a volley, Trident's whirlpool pulls harder, and so on). Numbers live in `src/shared/engine/weapons.ts`.
 
-`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Current numbers at base stats, 2,750 fights: Trident 90.8%, Sword 80.6%, Dagger 75.8%, Chakram 66%, Scythe 57%, Spear 56.6%, Lance 41.4%, Axe 37.2%, Hammer 20.2%, Duplicator 18.2%, Bow 2%. 21 fights hit the six-minute cap, mostly involving Bow or Duplicator. Older reports from the single-file version are in `docs/balance-history/`.
+`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight and hit harder; every melee weapon's cooldown was tuned by `tools/tune.ts` toward even matchups. Current numbers at base stats, 50 fights per pair on fresh seeds: Trident 58.8%, Spear 53.4%, Bow 51.6%, Chakram 51%, Dagger 49.6%, Lance 48.4%, Axe 48%, Duplicator 48%, Sword 47.8%, Hammer 46.6%, Scythe 45.6%. 6 fights hit the time cap (Axe and Trident against Bow). Older reports from the single-file version are in `docs/balance-history/`.
 
 ## Running it
 
@@ -69,6 +69,7 @@ src/server/          Devvit server: API routes, scheduler jobs, triggers, menu i
 src/client/          splash (the post in the feed) and the full game
 tests/               node:test, run with --experimental-strip-types
 tools/balance.ts     round-robin balance run
+tools/tune.ts        nudges cooldowns toward 50% win rates
 ```
 
 ## Hackathon checklist
