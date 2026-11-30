@@ -13,7 +13,8 @@ export const DAILY = {
   maxSeconds: 120,
   threshold: 2,
   batch: 500,
-  maxAttempts: 2000
+  maxAttempts: 2000,
+  lastResortAttempts: 24
 };
 
 export type Matchup = { left: WeaponId; right: WeaponId };
@@ -104,25 +105,25 @@ export function advanceSearch(s: Search, salt: string, deadline: () => boolean):
 }
 
 /**
- * Bounded final fallback. One 15-minute simulation is adjudicated by remaining
- * team HP if neither side scores a knockout. This guarantees a result without
- * allowing puzzle generation to spin forever.
+ * Bounded final fallback. Tries at most 24 deterministic 15-minute fights.
+ * Every accepted result is a real knockout, so the client replay agrees with
+ * the server. If all attempts fail, generation reports an explicit error
+ * rather than consuming an unbounded amount of CPU.
  */
 function lastResort(s: Search, salt: string): Candidate {
-  const attempt = s.next;
-  const seed = candidateSeed(s.date, salt, attempt);
-  const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
-  const hp = (side: Side): number => out.sim.teams[side].reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0);
-  const leftHp = hp('left');
-  const rightHp = hp('right');
-  const winner: Side = leftHp === rightHp ? (seed % 2 === 0 ? 'left' : 'right') : leftHp > rightHp ? 'left' : 'right';
-  const winnerWeapon = winner === 'left' ? s.matchup.left : s.matchup.right;
-  return {
-    attempt,
-    seed,
-    winner,
-    winnerWeapon,
-    seconds: Math.round(out.seconds * 100) / 100,
-    excitement: scoreExcitement(out.sim.excitement, out.seconds)
-  };
+  for (let offset = 0; offset < DAILY.lastResortAttempts; offset++) {
+    const attempt = s.next + offset;
+    const seed = candidateSeed(s.date, salt, attempt);
+    const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
+    if (!out.winner || !out.winnerWeapon) continue;
+    return {
+      attempt,
+      seed,
+      winner: out.winner,
+      winnerWeapon: out.winnerWeapon,
+      seconds: Math.round(out.seconds * 100) / 100,
+      excitement: scoreExcitement(out.sim.excitement, out.seconds)
+    };
+  }
+  throw new Error(`Daily fight fallback exhausted ${DAILY.lastResortAttempts} bounded attempts for ${s.matchup.left} vs ${s.matchup.right}`);
 }
