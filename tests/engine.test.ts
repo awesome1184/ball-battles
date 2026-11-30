@@ -106,7 +106,7 @@ test('Bow arrows spawn from the current weapon tip and follow its current angle'
   const sim = createSim({ left: 'bow', right: 'duplicator', seed: 321 });
   const bow = sim.teams.left[0]!;
   const enemy = sim.teams.right[0]!;
-  bow.x = 250;
+  bow.x = 350;
   bow.y = 330;
   bow.vx = 0;
   bow.vy = 0;
