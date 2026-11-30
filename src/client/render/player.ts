@@ -300,7 +300,7 @@ export class FightPlayer {
     c.clip();
     const sim = this.sim;
     if (sim) {
-      for (const f of sim.fighters) if (f.hp > 0 && f.weapon.id === 'trident') drawWhirlpool(c, f, sim.elapsed);
+      for (const f of sim.fighters) if (f.hp > 0 && f.weapon.id === 'trident') drawWhirlpool(c, f, this.reducedMotion ? 0 : sim.elapsed);
       for (const a of sim.arrows) drawArrow(c, a.x, a.y, a.vx, a.vy, a.color);
       for (const p of this.sparks) {
         c.globalAlpha = Math.max(0, Math.min(1, p.life / p.max));
@@ -309,7 +309,20 @@ export class FightPlayer {
       }
       c.globalAlpha = 1;
       for (const cue of this.cues) drawCue(c, cue);
-      for (const f of sim.fighters) if (f.hp > 0) drawBall(c, f);
+      for (const f of sim.fighters) {
+        if (f.hp <= 0) continue;
+        drawBall(c, f);
+        if (!sim.active && sim.winner === f.side) {
+          c.save();
+          c.strokeStyle = '#d29b12';
+          c.lineWidth = 2;
+          c.setLineDash([3, 3]);
+          c.beginPath();
+          c.arc(f.x, f.y, f.r + 9, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
+      }
       for (const t of this.labels) {
         c.globalAlpha = Math.max(0, Math.min(1, (t.life / t.max) * 1.6));
         c.font = `${t.big ? 700 : 600} ${t.big ? 19 : 15}px ${FONT}`;

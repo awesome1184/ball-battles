@@ -13,7 +13,7 @@ import type { StateResponse } from '../shared/api.ts';
 import { prettyDate, weekdayName } from '../shared/engine/date.ts';
 import { devAddCoins, getApi, jumpToDay, dayOffset, STANDALONE, type Api } from './lib/api.ts';
 import { onSoundChange, setSound, sfx, soundOn, unlock } from './lib/sound.ts';
-import { load, save } from './lib/storage.ts';
+import { load as loadStored, save } from './lib/storage.ts';
 import { ArmoryTab } from './ui/ArmoryTab.tsx';
 import { FightTab } from './ui/FightTab.tsx';
 import { money } from './ui/format.ts';
@@ -75,7 +75,7 @@ function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [sound, setSoundState] = useState(soundOn());
   const [day, setDay] = useState(0);
-  const [helpOpen, setHelpOpen] = useState(() => !load<boolean>('bb-help-dismissed', false));
+  const [helpOpen, setHelpOpen] = useState(() => !loadStored<boolean>('bb-help-dismissed', false));
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -150,10 +150,14 @@ function App() {
           </p>
         </div>
         <div className="purse">
-          {me && !me.claimedToday && (
+          {me && (
             <div className="claim-stack">
-              <button type="button" className="collect" onClick={() => void collect()}>Collect {me.nextClaim}</button>
-              <span>{me.streak > 0 ? `${me.streak}-day streak` : 'Start a streak'}</span>
+              {!me.claimedToday && <button type="button" className="collect" onClick={() => void collect()}>Collect {me.nextClaim}</button>}
+              <span>{me.claimedToday
+                ? `${me.streak}-day streak`
+                : me.nextClaim > 100
+                  ? `${Math.min(30, me.streak + 1)}-day streak available`
+                  : 'Start a streak'}</span>
             </div>
           )}
           <button type="button" className="linkish help-toggle" onClick={() => setHelpOpen(true)} aria-expanded={helpOpen}>Help</button>

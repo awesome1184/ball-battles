@@ -47,6 +47,7 @@ function Splash() {
   const pool = nextBook?.pool ?? data?.pool;
   const bets = pool ? pool.backers.left + pool.backers.right : 0;
   const ticket = nextBook?.bet ?? null;
+  const lockedTicket = nextBook ? nextBook.bet : data?.bet;
   let label = 'Watch today’s fight';
   if (past) label = 'Watch it';
   else if (ticket) label = 'View your ticket';
@@ -78,13 +79,13 @@ function Splash() {
         <div className="bill-side">
           <BallIcon id={matchup.left} size={150} label={left.name} />
           <span className="bill-name red">{left.name}</span>
-          <span className="bill-odds num">{pool ? `${(ticket?.side === 'left' ? ticket.odds : pool.odds.left).toFixed(2)}×` : ' '}</span>
+          <span className="bill-odds num">{pool ? `${(lockedTicket?.side === 'left' ? lockedTicket.odds : pool.odds.left).toFixed(2)}×` : ' '}</span>
         </div>
         <span className="bill-v">v</span>
         <div className="bill-side">
           <BallIcon id={matchup.right} size={150} flip label={right.name} />
           <span className="bill-name blue">{right.name}</span>
-          <span className="bill-odds num">{pool ? `${(ticket?.side === 'right' ? ticket.odds : pool.odds.right).toFixed(2)}×` : ' '}</span>
+          <span className="bill-odds num">{pool ? `${(lockedTicket?.side === 'right' ? lockedTicket.odds : pool.odds.right).toFixed(2)}×` : ' '}</span>
         </div>
       </div>
       <footer className="splash-foot">
