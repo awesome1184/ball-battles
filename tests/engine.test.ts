@@ -81,13 +81,16 @@ test('Duplicator clones on its timer rather than on hit count', () => {
   for (const side of ['left', 'right'] as const) {
     const main = sim.teams[side][0]!;
     main.hp = main.maxHp = 1_000_000;
+    // Keep this timer test independent of contact-hit hit-freeze.
+    main.contactHitCd = 1_000;
   }
-  for (let i = 0; i < Math.ceil(14 * 60); i++) step(sim);
+  // 14.157 seconds is just over 849 frames at 60 Hz.
+  for (let i = 0; i < 849; i++) step(sim);
   assert.equal(sim.teams.left.length, 1, 'no clone before the 14-second interval');
   assert.equal(sim.teams.right.length, 1, 'no clone before the 14-second interval');
-  for (let i = 0; i < 20; i++) step(sim);
-  assert.ok(sim.teams.left.length > 1, 'left team clones after the timer');
-  assert.ok(sim.teams.right.length > 1, 'right team clones after the timer');
+  step(sim);
+  assert.ok(sim.teams.left.length > 1, 'left team clones when its timer expires');
+  assert.ok(sim.teams.right.length > 1, 'right team clones when its timer expires');
 });
 
 test('combat initiative alternates the first side every frame', () => {
