@@ -113,7 +113,7 @@ export type SimEvent =
   | { type: 'charge-end'; x: number; y: number }
   | { type: 'poison'; x: number; y: number; dps: number }
   | { type: 'ko'; x: number; y: number; color: string; side: Side }
-  | { type: 'overtime' };
+;
 
 export type Excitement = {
   windows: { left: number; right: number }[];
@@ -131,7 +131,6 @@ export type Sim = {
   arrows: Arrow[];
   teamHits: Record<Side, number>;
   swarmCollapsed: Record<Side, boolean>;
-  overtime: boolean;
   /** Seconds of hit freeze left: nothing moves and no timers run. */
   freeze: number;
   dupTimer: Record<Side, number>;
@@ -243,7 +242,6 @@ export function createSim(setup: FightSetup): Sim {
     arrows: [],
     teamHits: { left: 0, right: 0 },
     swarmCollapsed: { left: false, right: false },
-    overtime: false,
     freeze: 0,
     dupTimer: { left: 0, right: 0 },
     winner: null,
@@ -681,7 +679,10 @@ export function step(sim: Sim, dt = STEP): void {
   const floor = ARENA.y + ARENA.h;
   duplicate(sim, dt);
   sync(sim);
-  const fs = sim.fighters;
+  // Alternate initiative every simulation frame. Both teams receive first
+  // resolution equally often, preventing a permanent left-side update advantage.
+  const fs = sim.fighters.slice();
+  if (Math.floor(sim.elapsed / STEP) % 2 === 1) fs.reverse();
 
   for (const f of fs) {
     if (f.hp <= 0) continue;
@@ -911,11 +912,6 @@ export function step(sim: Sim, dt = STEP): void {
       strike(sim, p.owner, hit);
       sim.arrows.splice(i, 1);
     }
-  }
-
-  if (sim.elapsed >= RULES.overtimeStart && !sim.overtime) {
-    sim.overtime = true;
-    emit(sim, { type: 'overtime' });
   }
 
   const leftAlive = sim.teams.left.some((f) => f.hp > 0);
