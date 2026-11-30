@@ -2,7 +2,7 @@ name: Deploy Ball Battles web build to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, devvit-game-of-the-day]
   workflow_dispatch:
 
 permissions:
