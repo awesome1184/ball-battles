@@ -47,7 +47,7 @@ export type Search = {
   next: number;
   /** Best qualifying try in the current batch of 500. */
   best: Candidate | null;
-  /** Best knockout of any score, the fallback after maxAttempts. */
+  /** Best knockout of any score, used if no candidate meets the excitement threshold. */
   fallback: Candidate | null;
   done: Candidate | null;
 };
@@ -103,20 +103,26 @@ export function advanceSearch(s: Search, salt: string, deadline: () => boolean):
   return s;
 }
 
-/** No knockout inside two minutes in 4,000 tries: take the first one that ends at all. */
+/**
+ * Bounded final fallback. One 15-minute simulation is adjudicated by remaining
+ * team HP if neither side scores a knockout. This guarantees a result without
+ * allowing puzzle generation to spin forever.
+ */
 function lastResort(s: Search, salt: string): Candidate {
-  for (let attempt = s.next; ; attempt++) {
-    const seed = candidateSeed(s.date, salt, attempt);
-    const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
-    if (out.winner && out.winnerWeapon) {
-      return {
-        attempt,
-        seed,
-        winner: out.winner,
-        winnerWeapon: out.winnerWeapon,
-        seconds: Math.round(out.seconds * 100) / 100,
-        excitement: scoreExcitement(out.sim.excitement, out.seconds)
-      };
-    }
-  }
+  const attempt = s.next;
+  const seed = candidateSeed(s.date, salt, attempt);
+  const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
+  const hp = (side: Side): number => out.sim.teams[side].reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0);
+  const leftHp = hp('left');
+  const rightHp = hp('right');
+  const winner: Side = leftHp === rightHp ? (seed % 2 === 0 ? 'left' : 'right') : leftHp > rightHp ? 'left' : 'right';
+  const winnerWeapon = winner === 'left' ? s.matchup.left : s.matchup.right;
+  return {
+    attempt,
+    seed,
+    winner,
+    winnerWeapon,
+    seconds: Math.round(out.seconds * 100) / 100,
+    excitement: scoreExcitement(out.sim.excitement, out.seconds)
+  };
 }
