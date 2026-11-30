@@ -237,15 +237,16 @@ async function touchUser(env: Env, name: string): Promise<void> {
 
 async function readUser(env: Env, name: string): Promise<UserRow> {
   await touchUser(env, name);
-  const h = await env.kv.hGetAll(K.user(name));
+  const [h, ledger] = await Promise.all([env.kv.hGetAll(K.user(name)), env.kv.hGetAll(K.payouts(name))]);
+  const records = Object.values(ledger).map((raw) => JSON.parse(raw) as Payout);
   return {
-    coins: Number(h.coins ?? ECONOMY.startingCoins) + Object.values(await env.kv.hGetAll(K.payouts(name))).reduce((sum, raw) => sum + (JSON.parse(raw) as Payout).payout, 0),
+    coins: Number(h.coins ?? ECONOMY.startingCoins) + records.reduce((sum, record) => sum + record.payout, 0),
     streak: Number(h.streak ?? 0),
     lastClaim: h.lastClaim ?? '',
     champion: isWeaponId(h.champion) ? h.champion : 'sword',
-    picks: Object.keys(await env.kv.hGetAll(K.payouts(name))).length,
-    wins: Object.values(await env.kv.hGetAll(K.payouts(name))).filter((raw) => (JSON.parse(raw) as Payout).won).length,
-    best: Math.max(0, ...Object.values(await env.kv.hGetAll(K.payouts(name))).map((raw) => (JSON.parse(raw) as Payout).payout)),
+    picks: Number(h.picks ?? 0) + records.length,
+    wins: Number(h.wins ?? 0) + records.filter((record) => record.won).length,
+    best: Math.max(Number(h.best ?? 0), ...records.map((record) => record.payout), 0),
     watched: Number(h.watched ?? 0),
     payout: h.payout ? (JSON.parse(h.payout) as Payout) : null
   };
