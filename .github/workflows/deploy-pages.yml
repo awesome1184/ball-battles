@@ -34,6 +34,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Tune Bow damage against every opponent
+        run: node --experimental-strip-types --no-warnings=ExperimentalWarning tools/tune-bow.ts 300 8
+
       - name: Type-check the project
         run: npm run type-check
 
@@ -47,9 +50,9 @@ jobs:
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add src/client/ui/house.json
+          git add src/client/ui/house.json src/shared/engine/weapons.ts
           if ! git diff --cached --quiet; then
-            git commit -m "chore: refresh 500-fight balance matrix"
+            git commit -m "chore: tune Bow and refresh 500-fight balance [skip ci]"
             git push
           fi
 
