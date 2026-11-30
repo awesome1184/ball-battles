@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceSearch, dailyMatchup, DAILY, newSearch } from '../src/shared/engine/daily.ts';
 import { datan2, dcos, dsin } from '../src/shared/engine/dmath.ts';
-import { createSim, initiativeOrder, runFight, step } from '../src/shared/engine/sim.ts';
+import { createSim, initiativeOrder, runFight, STEP, step, weaponSegment } from '../src/shared/engine/sim.ts';
 import { WEAPONS } from '../src/shared/engine/weapons.ts';
 
 test('deterministic trig stays within an ulp or two of Math', () => {
@@ -102,3 +102,68 @@ test('combat initiative alternates the first side every frame', () => {
   assert.equal(initiativeOrder([left, right], 3)[0]?.side, 'right');
 });
 
+test('Bow arrows spawn from the current weapon tip and follow its current angle', () => {
+  const sim = createSim({ left: 'bow', right: 'duplicator', seed: 321 });
+  const bow = sim.teams.left[0]!;
+  const enemy = sim.teams.right[0]!;
+  bow.x = 250;
+  bow.y = 330;
+  bow.vx = 0;
+  bow.vy = 0;
+  bow.baseSpin = 6;
+  bow.spinGrowth = 1;
+  bow.angle = 0;
+  bow.projectileQueue = 2;
+  bow.projectileQueueTimer = 0.001;
+  enemy.x = 490;
+  enemy.y = 450;
+  enemy.vx = 0;
+  enemy.vy = 0;
+  enemy.hp = enemy.maxHp = 1_000_000;
+  sim.freeze = 0;
+
+  const assertLastArrowCameFromCurrentTip = () => {
+    const arrow = sim.arrows.at(-1)!;
+    const tip = weaponSegment(bow);
+    assert.ok(Math.abs(arrow.x - arrow.vx * STEP - tip.x2) < 1e-8, 'arrow starts at the current weapon tip');
+    assert.ok(Math.abs(arrow.y - arrow.vy * STEP - tip.y2) < 1e-8, 'arrow starts at the current weapon tip');
+    assert.ok(Math.abs(arrow.vx - Math.cos(bow.angle) * bow.projectileSpeed) < 1e-8, 'arrow follows the current weapon angle');
+    assert.ok(Math.abs(arrow.vy - Math.sin(bow.angle) * bow.projectileSpeed) < 1e-8, 'arrow follows the current weapon angle');
+  };
+
+  step(sim);
+  assert.equal(sim.arrows.length, 1);
+  assertLastArrowCameFromCurrentTip();
+  const firstVx = sim.arrows[0]!.vx;
+  const firstVy = sim.arrows[0]!.vy;
+
+  for (let i = 0; i < 8; i++) step(sim);
+  assert.equal(sim.arrows.length, 2);
+  assertLastArrowCameFromCurrentTip();
+  assert.ok(Math.abs(sim.arrows[1]!.vx - firstVx) > 1, 'queued arrow uses the bow’s later angle');
+  assert.ok(Math.abs(sim.arrows[1]!.vy - firstVy) > 1, 'queued arrow uses the bow’s later angle');
+});
+
+test('Bow arrows deal one base damage per hit', () => {
+  const sim = createSim({ left: 'bow', right: 'duplicator', seed: 654 });
+  const bow = sim.teams.left[0]!;
+  const target = sim.teams.right[0]!;
+  bow.x = 250;
+  bow.y = 330;
+  bow.vx = 0;
+  bow.vy = 0;
+  bow.baseSpin = 0;
+  bow.angle = 0;
+  bow.projectileShots = 1;
+  bow.projectileCd = 0;
+  target.x = bow.x + 80;
+  target.y = bow.y;
+  target.vx = 0;
+  target.vy = 0;
+  target.hp = target.maxHp = 100;
+  sim.freeze = 0;
+
+  step(sim);
+
+  assert.equal(target.hp, 99);
+});

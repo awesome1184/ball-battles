@@ -64,7 +64,6 @@ export type Fighter = {
   projectileQueue: number;
   projectileQueueTimer: number;
   projectileCd: number;
-  projectileVolleyAngle: number;
   angle: number;
   prevAngle: number;
   hitCd: number;
@@ -205,7 +204,6 @@ function createFighter(w: Weapon, side: Side, rng: Rng, levels: StatLevels | und
     projectileShots: w.id === 'bow' ? BALANCE.bow.startingArrows : 1,
     projectileQueue: 0,
     projectileQueueTimer: 0,
-    projectileVolleyAngle: 0,
     angle: rng() * TAU,
     prevAngle: 0,
     hitCd: 0.45 + rng() * 0.35,
@@ -602,24 +600,23 @@ function volleyCooldown(f: Fighter): number {
   return BALANCE.bow.volleyEvery * Math.max(0.2, 1 - f.projectileRateBonus) * f.delayMultiplier;
 }
 
-function launchArrow(sim: Sim, f: Fighter, angle: number): void {
+function launchArrow(sim: Sim, f: Fighter): void {
   if (f.hp <= 0) return;
-  // A volley keeps the angle it started with.
-  const offset = (f.r + 8) * f.weaponScale;
-  const c = dcos(angle);
-  const s = dsin(angle);
-  const x = f.x + c * offset;
-  const y = f.y + s * offset;
+  // Every arrow leaves from the bow's current tip and follows its current angle.
+  const tip = weaponSegment(f);
+  const c = dcos(f.angle);
+  const s = dsin(f.angle);
+  const x = tip.x2;
+  const y = tip.y2;
   sim.arrows.push({ x, y, vx: c * f.projectileSpeed, vy: s * f.projectileSpeed, life: 2.5, owner: f, color: f.weapon.color });
   record(sim, 'shot', f.side, 0);
   emit(sim, { type: 'shot', x, y, color: f.weapon.color });
 }
 
 function fireVolley(sim: Sim, f: Fighter): void {
-  f.projectileVolleyAngle = f.angle;
   f.projectileQueue = Math.max(1, Math.floor(f.projectileShots));
   f.projectileQueueTimer = 0;
-  launchArrow(sim, f, f.projectileVolleyAngle);
+  launchArrow(sim, f);
   f.projectileQueue--;
   if (f.projectileQueue > 0) f.projectileQueueTimer = 0.12;
   else f.projectileCd = volleyCooldown(f);
@@ -788,7 +785,7 @@ export function step(sim: Sim, dt = STEP): void {
     if (f.weapon.projectile && f.projectileQueue > 0) {
       f.projectileQueueTimer -= dt;
       if (f.projectileQueueTimer <= 0) {
-        if (nearestEnemy(sim, f)) launchArrow(sim, f, f.projectileVolleyAngle);
+        if (nearestEnemy(sim, f)) launchArrow(sim, f);
         f.projectileQueue--;
         f.projectileQueueTimer = 0.12;
         if (f.projectileQueue <= 0) f.projectileCd = volleyCooldown(f);

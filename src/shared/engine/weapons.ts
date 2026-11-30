@@ -213,7 +213,7 @@ export const BALANCE = {
   scythe: { cooldown: 1.168, poison: 0.09 },
   chakram: { cooldown: 0.586, spinGrowth: 0.0475, damagePerHit: 0.05 },
   trident: { cooldown: 2.093, damagePerHit: 0.5, pullPowerPerHit: 10, startingPullPower: 200, radius: 165 },
-  bow: { damage: 3.194, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
+  bow: { damage: 1, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
   lance: { cooldown: 0.646, chargeDamagePerHit: 2, chargeStartSpeed: 16, chargeAcceleration: 420, chargeMaxSpeed: 440, chargeInterval: 2.5 },
   // Every `every` seconds each living ball copies itself, up to `cap` balls (Earclacks: every 5-10 s).
   duplicator: { cloneDamage: 1, screenPadding: 15, cap: 8, every: 14.157 }
