@@ -669,6 +669,12 @@ function sweepHits(f: Fighter, o: Fighter): boolean {
 
 export const STEP = 1 / 60;
 
+export function initiativeOrder<T extends { side: Side }>(fighters: T[], frame: number): T[] {
+  const ordered = fighters.slice();
+  if (frame % 2 === 1) ordered.reverse();
+  return ordered;
+}
+
 export function step(sim: Sim, dt = STEP): void {
   if (!sim.active) return;
   sim.elapsed += dt;
@@ -681,8 +687,7 @@ export function step(sim: Sim, dt = STEP): void {
   sync(sim);
   // Alternate initiative every simulation frame. Both teams receive first
   // resolution equally often, preventing a permanent left-side update advantage.
-  const fs = sim.fighters.slice();
-  if (Math.floor(sim.elapsed / STEP) % 2 === 1) fs.reverse();
+  const fs = initiativeOrder(sim.fighters, Math.round(sim.elapsed / STEP));
 
   for (const f of fs) {
     if (f.hp <= 0) continue;
