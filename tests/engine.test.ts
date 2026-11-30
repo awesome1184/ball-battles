@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceSearch, dailyMatchup, DAILY, newSearch } from '../src/shared/engine/daily.ts';
 import { datan2, dcos, dsin } from '../src/shared/engine/dmath.ts';
-import { createSim, runFight, step } from '../src/shared/engine/sim.ts';
+import { createSim, initiativeOrder, runFight, step } from '../src/shared/engine/sim.ts';
 import { WEAPONS } from '../src/shared/engine/weapons.ts';
 
 test('deterministic trig stays within an ulp or two of Math', () => {
@@ -90,18 +90,12 @@ test('Duplicator clones on its timer rather than on hit count', () => {
   assert.ok(sim.teams.right.length > 1, 'right team clones after the timer');
 });
 
-test('combat initiative alternates between sides every frame', () => {
-  const sim = createSim({ left: 'sword', right: 'sword', seed: 123 });
-  const firstFrameOrder = sim.fighters.slice();
-  step(sim);
-  const secondFrameOrder = sim.fighters.slice();
-  // Initiative is internal to step; deterministic replay verifies the phase
-  // ordering remains stable and independent of whether events are emitted.
-  const replay = createSim({ left: 'sword', right: 'sword', seed: 123 });
-  step(replay);
-  step(replay);
-  assert.deepEqual(sim.teams.left[0]?.x, replay.teams.left[0]?.x);
-  assert.deepEqual(sim.teams.right[0]?.x, replay.teams.right[0]?.x);
-  assert.equal(firstFrameOrder[0]?.side, 'left');
-  assert.equal(secondFrameOrder[0]?.side, 'left');
+test('combat initiative alternates the first side every frame', () => {
+  const left = { side: 'left' as const };
+  const right = { side: 'right' as const };
+  assert.equal(initiativeOrder([left, right], 0)[0]?.side, 'left');
+  assert.equal(initiativeOrder([left, right], 1)[0]?.side, 'right');
+  assert.equal(initiativeOrder([left, right], 2)[0]?.side, 'left');
+  assert.equal(initiativeOrder([left, right], 3)[0]?.side, 'right');
 });
+
