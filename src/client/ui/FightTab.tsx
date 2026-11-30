@@ -74,13 +74,13 @@ export function FightTab({ api, state, setState, toast }: Props) {
   };
 
   const watchNow = async (): Promise<void> => {
-    await unlock();
-    if (fight) {
-      play(fight);
-      return;
-    }
     setPhase('loading');
     try {
+      await unlock();
+      if (fight) {
+        play(fight);
+        return;
+      }
       let res = await api.watch(state.date);
       while (res.status === 'preparing') {
         setTried(res.tried);
@@ -107,10 +107,10 @@ export function FightTab({ api, state, setState, toast }: Props) {
   };
 
   const placeBet = async (): Promise<void> => {
-    if (!pick) return;
-    await unlock();
+    if (!pick || busy) return;
     setBusy(true);
     try {
+      await unlock();
       const next = await api.bet({ side: pick, amount: stake });
       sfx.coin();
       setState(next);
@@ -286,16 +286,16 @@ export function FightTab({ api, state, setState, toast }: Props) {
             <>
               <div className="stakes" role="group" aria-label="Stake">
                 {STAKES.map((s) => (
-                  <button key={s} type="button" aria-pressed={stakeText === String(s)} disabled={s > coins} onClick={() => setStakeText(String(s))}>{s}</button>
+                  <button key={s} type="button" aria-pressed={stakeText === String(s)} disabled={busy || s > coins} onClick={() => setStakeText(String(s))}>{s}</button>
                 ))}
                 <button type="button" aria-pressed={stakeText === String(Math.min(MAX_STAKE, coins))}
-                  disabled={coins < MIN_STAKE} onClick={() => setStakeText(String(Math.min(MAX_STAKE, coins)))}>MAX</button>
+                  disabled={busy || coins < MIN_STAKE} onClick={() => setStakeText(String(Math.min(MAX_STAKE, coins)))}>MAX</button>
               </div>
               <label className="custom-stake">
                 <span>Custom stake</span>
                 <span className="custom-stake-input">
                   <input type="number" inputMode="numeric" min={MIN_STAKE} max={Math.min(MAX_STAKE, coins)} step={1}
-                    value={stakeText} onChange={(e) => setStakeText(e.target.value)} aria-label="Custom bet amount in coins" />
+                    value={stakeText} onChange={(e) => setStakeText(e.target.value)} disabled={busy} aria-label="Custom bet amount in coins" />
                   <small>coins</small>
                 </span>
               </label>

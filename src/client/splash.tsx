@@ -54,7 +54,7 @@ function Splash() {
   else if (data?.watched) label = 'Bet on tomorrow';
 
   let line = 'Watch the fight, then bet on tomorrow’s.';
-  if (data?.payoutWaiting) line = 'An earlier ticket has settled. Open the game to collect the result.';
+  if (data?.payoutWaiting) line = 'An earlier ticket is waiting to settle. Open the game to view the result.';
   else if (past) line = `Fight no. ${data?.number} from ${prettyDate(date)}.`;
   else if (ticket) {
     const picked = weapon(ticket.side === 'left' ? matchup.left : matchup.right);

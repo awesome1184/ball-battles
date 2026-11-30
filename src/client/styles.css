@@ -336,7 +336,8 @@ button:disabled {
   justify-content: space-between;
   gap: 10px;
   margin-top: 4px;
-  font: 600 15px/1.1 var(--cond);
+  font: 700 16px/1.1 var(--cond);
+  letter-spacing: 0.01em;
   text-transform: lowercase;
 }
 
