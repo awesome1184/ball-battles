@@ -63,7 +63,8 @@ const markerIndex = source.indexOf(marker);
 if (markerIndex < 0) throw new Error('Could not locate BALANCE.bow.damage in weapons.ts.');
 const valueStart = markerIndex + marker.length;
 const valueEnd = source.indexOf(',', valueStart);
-if (valueEnd < 0 || !/^\\d+(?:\\.\\d+)?$/.test(source.slice(valueStart, valueEnd).trim())) {
+const currentValue = source.slice(valueStart, valueEnd).trim();
+if (valueEnd < 0 || !currentValue || !Number.isFinite(Number(currentValue))) {
   throw new Error('BALANCE.bow.damage is not in the expected numeric format.');
 }
 writeFileSync(sourcePath, source.slice(0, valueStart) + finalDamage.toFixed(3) + source.slice(valueEnd));
