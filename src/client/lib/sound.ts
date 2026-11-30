@@ -58,9 +58,10 @@ function audio(): AudioContext | null {
 }
 
 /** Call from a tap: browsers only start audio after a gesture. */
-export function unlock(): void {
+export function unlock(): Promise<void> {
   const c = audio();
-  if (!c || loading) return;
+  if (!c) return Promise.resolve();
+  if (loading) return loading;
   loading = Promise.all(
     Object.values(byName)
       .flat()
@@ -73,6 +74,7 @@ export function unlock(): void {
         }
       })
   ).then(() => undefined);
+  return loading;
 }
 
 function play(name: string, volume: number, rate: number, gap = 0.04, key = name): void {

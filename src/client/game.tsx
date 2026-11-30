@@ -13,6 +13,7 @@ import type { StateResponse } from '../shared/api.ts';
 import { prettyDate, weekdayName } from '../shared/engine/date.ts';
 import { devAddCoins, getApi, jumpToDay, dayOffset, STANDALONE, type Api } from './lib/api.ts';
 import { onSoundChange, setSound, sfx, soundOn, unlock } from './lib/sound.ts';
+import { load, save } from './lib/storage.ts';
 import { ArmoryTab } from './ui/ArmoryTab.tsx';
 import { FightTab } from './ui/FightTab.tsx';
 import { money } from './ui/format.ts';
@@ -74,6 +75,7 @@ function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [sound, setSoundState] = useState(soundOn());
   const [day, setDay] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(() => !load<boolean>('bb-help-dismissed', false));
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -125,7 +127,10 @@ function App() {
   if (!state || !api) {
     return (
       <main className="page">
-        <div className="loading">{error ? `${error} Pull down or reopen the post to try again.` : 'Setting up the arena…'}</div>
+        <div className="loading">
+          <p>{error ? error : 'Setting up the arena…'}</p>
+          {error && <button type="button" className="btn small" onClick={() => void load()}>Retry</button>}
+        </div>
       </main>
     );
   }
@@ -146,10 +151,12 @@ function App() {
         </div>
         <div className="purse">
           {me && !me.claimedToday && (
-            <button type="button" className="collect" onClick={() => void collect()}>
-              Collect {me.nextClaim}
-            </button>
+            <div className="claim-stack">
+              <button type="button" className="collect" onClick={() => void collect()}>Collect {me.nextClaim}</button>
+              <span>{me.streak > 0 ? `${me.streak}-day streak` : 'Start a streak'}</span>
+            </div>
           )}
+          <button type="button" className="linkish help-toggle" onClick={() => setHelpOpen(true)} aria-expanded={helpOpen}>Help</button>
           {me && (
             <span className="coins num" title="Your coins">
               <span className="coin" aria-hidden="true" />
@@ -158,6 +165,22 @@ function App() {
           )}
         </div>
       </header>
+
+      {helpOpen && (
+        <section className="help-panel" aria-label="How to play">
+          <div className="help-heading">
+            <h2>How Ball Battles works</h2>
+            <button type="button" className="linkish" onClick={() => { setHelpOpen(false); save('bb-help-dismissed', true); }}>Got it</button>
+          </div>
+          <ol>
+            <li><b>Watch today’s shared fight.</b> Everyone in the community gets the same seeded matchup.</li>
+            <li><b>Back tomorrow’s fight.</b> Watching today unlocks the betting book. Your odds lock when you place a ticket.</li>
+            <li><b>Build the Armory.</b> Chip coins into a weapon’s shared upgrade pools. The whole community benefits.</li>
+            <li><b>Check back daily.</b> Collect coins, follow your tickets, and see which weapons are improving.</li>
+          </ol>
+          <p>Your main weapon only changes your Lab practice fighter. Daily matchups are selected for the whole community.</p>
+        </section>
+      )}
 
       <nav className="tabs" role="tablist">
         {TABS.map((t) => (

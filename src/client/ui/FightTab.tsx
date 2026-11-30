@@ -19,6 +19,8 @@ type Props = {
 };
 
 const STAKES = [25, 50, 100, 250];
+const MIN_STAKE = 10;
+const MAX_STAKE = 500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function PayoutSlip({ p, onDone }: { p: Payout; onDone: () => void }) {
@@ -29,6 +31,7 @@ function PayoutSlip({ p, onDone }: { p: Payout; onDone: () => void }) {
       <p className="lead">{p.won ? `${pick} came through. +${money(p.payout)}` : `${winner} won. Your ${pick} ticket is dust.`}</p>
       <p className="note">
         {prettyDate(p.date)}: {money(p.wager)} on {pick} at {p.odds.toFixed(2)}.
+        {p.won ? ` Gross return ${money(p.payout)}; net profit ${money(p.payout - p.wager)}.` : ` Net loss ${money(p.wager)}.`}
         {p.others > 0 && ` ${p.others} older ticket${p.others > 1 ? 's' : ''} settled too${p.othersPaid ? `, paying ${money(p.othersPaid)}` : ''}.`}
       </p>
       <button type="button" className="linkish" onClick={onDone}>
@@ -44,9 +47,9 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const [fight, setFight] = useState<FightInfo | null>(state.fight);
   const [tried, setTried] = useState(0);
   const [pick, setPick] = useState<Side | null>(null);
-  const [stake, setStake] = useState(50);
+  const [stakeText, setStakeText] = useState('50');
   const [busy, setBusy] = useState(false);
-  const [fast, setFast] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [justEnded, setJustEnded] = useState(false);
 
   const past = state.date < state.today;
@@ -54,26 +57,24 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const lw = weapon(state.left);
   const rw = weapon(state.right);
   const coins = me?.coins ?? 0;
+  const stake = Number(stakeText);
+  const stakeValid = Number.isInteger(stake) && stake >= MIN_STAKE && stake <= MAX_STAKE && stake <= coins;
 
   useEffect(() => {
     if (state.fight) setFight(state.fight);
   }, [state.fight]);
 
-  useEffect(() => {
-    if (player.current) player.current.speed = fast ? 2 : 1;
-  }, [fast]);
-
   const play = (f: FightInfo): void => {
     const p = player.current;
     if (!p) return;
-    p.speed = fast ? 2 : 1;
     p.start({ left: f.left, right: f.right, seed: f.seed, levels: f.levels });
+    setPaused(false);
     setPhase('playing');
     setJustEnded(false);
   };
 
   const watchNow = async (): Promise<void> => {
-    unlock();
+    await unlock();
     if (fight) {
       play(fight);
       return;
@@ -96,6 +97,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
 
   const onEnd = (sim: Sim): void => {
     setPhase('done');
+    setPaused(false);
     setJustEnded(true);
     // Refresh once it's over: settles today's ticket and opens tomorrow's book.
     void api.state(state.date).then(setState, () => undefined);
@@ -106,7 +108,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
 
   const placeBet = async (): Promise<void> => {
     if (!pick) return;
-    unlock();
+    await unlock();
     setBusy(true);
     try {
       const next = await api.bet({ side: pick, amount: stake });
@@ -160,12 +162,15 @@ export function FightTab({ api, state, setState, toast }: Props) {
       <Arena left={state.left} right={state.right} onPlayer={(p) => (player.current = p)} onEnd={onEnd} />
 
       <div className="controls">
-        <button type="button" className="btn" onClick={btn.onClick} disabled={btn.disabled}>
-          {btn.text}
-        </button>
-        <button type="button" className="btn ghost toggle" aria-pressed={fast} onClick={() => setFast((f) => !f)} title="Double speed">
-          2×
-        </button>
+        <button type="button" className="btn" onClick={btn.onClick} disabled={btn.disabled}>{btn.text}</button>
+        <button type="button" className="btn ghost toggle" aria-pressed={paused} disabled={phase !== 'playing'}
+          onClick={() => {
+            const p = player.current;
+            if (!p) return;
+            if (paused) p.resume();
+            else p.pause();
+            setPaused(!paused);
+          }}>{paused ? 'Resume' : 'Pause'}</button>
       </div>
 
       {winner && fight && (
@@ -181,6 +186,23 @@ export function FightTab({ api, state, setState, toast }: Props) {
                 : `No money on this one.`}
           </small>
         </p>
+      )}
+
+      {winner && fight?.report && (
+        <section className="fight-report" aria-label="Fight report">
+          <h2 className="kicker">Fight report <small>measured from the replay</small></h2>
+          <div className="report-grid">
+            <div><span>Hits</span><b>{fight.report.hits}</b></div>
+            <div><span>Parries</span><b>{fight.report.parries}</b></div>
+            <div><span>Clashes</span><b>{fight.report.clashes}</b></div>
+            <div><span>Winner’s HP</span><b>{Math.ceil(fight.report.winnerHp)}</b></div>
+          </div>
+          <div className="report-damage">
+            <div><span className="red">{lw.name} damage</span><b>{fight.report.damage.left.toFixed(1)}</b></div>
+            <div><span className="blue">{rw.name} damage</span><b>{fight.report.damage.right.toFixed(1)}</b></div>
+          </div>
+          <p className="note">Hottest five-second stretch: {fight.report.hottestWindow.left.toFixed(1)} damage from {lw.name} and {fight.report.hottestWindow.right.toFixed(1)} from {rw.name}.</p>
+        </section>
       )}
 
       {state.bet && winner && (
@@ -238,6 +260,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
             <span style={{ width: `${shareL}%` }} />
             <span style={{ width: `${100 - shareL}%` }} />
           </div>
+          <p className="note pool-explainer">{shareL}% of backers are on {nl.name}. Odds use the number of people backing each side, not the number of coins wagered.</p>
 
           {next.bet ? (
             <Ticket
@@ -263,26 +286,27 @@ export function FightTab({ api, state, setState, toast }: Props) {
             <>
               <div className="stakes" role="group" aria-label="Stake">
                 {STAKES.map((s) => (
-                  <button key={s} type="button" aria-pressed={stake === s} disabled={s > coins} onClick={() => setStake(s)}>
-                    {s}
-                  </button>
+                  <button key={s} type="button" aria-pressed={stakeText === String(s)} disabled={s > coins} onClick={() => setStakeText(String(s))}>{s}</button>
                 ))}
-                <button
-                  type="button"
-                  aria-pressed={!STAKES.includes(stake)}
-                  disabled={coins < 10}
-                  onClick={() => setStake(Math.min(500, coins))}
-                >
-                  all in
-                </button>
+                <button type="button" aria-pressed={stakeText === String(Math.min(MAX_STAKE, coins))}
+                  disabled={coins < MIN_STAKE} onClick={() => setStakeText(String(Math.min(MAX_STAKE, coins)))}>MAX</button>
               </div>
-              <button type="button" className="btn place" disabled={!pick || busy || stake > coins || stake < 10} onClick={() => void placeBet()}>
-                {pick
-                  ? `${money(stake)} on ${(pick === 'left' ? nl : nr).name}, pays ${money(Math.floor(stake * next.pool.odds[pick]))}`
-                  : 'Pick a side'}
+              <label className="custom-stake">
+                <span>Custom stake</span>
+                <span className="custom-stake-input">
+                  <input type="number" inputMode="numeric" min={MIN_STAKE} max={Math.min(MAX_STAKE, coins)} step={1}
+                    value={stakeText} onChange={(e) => setStakeText(e.target.value)} aria-label="Custom bet amount in coins" />
+                  <small>coins</small>
+                </span>
+              </label>
+              <p className="note stake-limits">Whole numbers only · minimum {MIN_STAKE} · maximum {MAX_STAKE} · balance {money(coins)}</p>
+              <button type="button" className="btn place" disabled={!pick || busy || !stakeValid} onClick={() => void placeBet()}>
+                {pick && stakeValid
+                  ? `Bet ${money(stake)} on ${(pick === 'left' ? nl : nr).name} · return ${money(Math.floor(stake * next.pool.odds[pick]))} · profit ${money(Math.floor(stake * next.pool.odds[pick]) - stake)}`
+                  : pick ? 'Enter a valid stake' : 'Pick a side'}
               </button>
               <p className="note">
-                Odds move as people bet and lock when you place yours. Upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.
+                Odds are based on the number of backers, not coins staked. They lock when you place your ticket. Community upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.
               </p>
             </>
           )}

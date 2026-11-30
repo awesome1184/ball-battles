@@ -15,6 +15,15 @@ export type PoolInfo = {
 
 export type Bet = { side: Side; amount: number; odds: number; at: number };
 
+export type FightReport = {
+  damage: { left: number; right: number };
+  hottestWindow: { left: number; right: number };
+  hits: number;
+  parries: number;
+  clashes: number;
+  winnerHp: number;
+};
+
 export type FightInfo = {
   date: string;
   seed: number;
@@ -25,6 +34,7 @@ export type FightInfo = {
   winnerWeapon: WeaponId;
   seconds: number;
   excitement: number;
+  report?: FightReport;
 };
 
 export type Payout = {
@@ -114,6 +124,7 @@ export type SplashResponse = {
   watched: boolean;
   coins: number | null;
   payoutWaiting: boolean;
+  next: NextBook | null;
 };
 
 export type BetRequest = { side: Side; amount: number };

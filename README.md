@@ -20,7 +20,7 @@ The fight engine is deterministic. The server only sends a seed, and every clien
 
 Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance and Duplicator. Each one grows in its own way with every hit (Sword +1 damage, Bow +1 arrow a volley, Trident's whirlpool pulls harder, and so on). Numbers live in `src/shared/engine/weapons.ts`.
 
-`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: weapons are short like Earclacks' (Sword's tip at about 2.2 ball radii, the rest a bit longer, capped at 60px with upgrades); Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight; every weapon's main timer was tuned by `tools/tune.ts` toward even matchups. Current numbers at base stats, 50 fights per pair on fresh seeds: Bow 57.6%, Duplicator 53.2%, Sword 52.4%, Trident 52.4%, Spear 51.2%, Dagger 50.2%, Lance 48.8%, Hammer 47.2%, Chakram 46.8%, Scythe 45.8%, Axe 43.2%. 6 fights hit the time cap. Older reports from the single-file version are in `docs/balance-history/`.
+`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: weapons are short like Earclacks' (Sword's tip at about 2.2 ball radii, the rest a bit longer, capped at 60px with upgrades); Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight; every weapon's main timer was tuned by `tools/tune.ts` toward even matchups. The latest tuning pass targets a 50% overall win rate for Bow and checks 300 paired-seed fights against each opponent before writing its damage value. The published 500-fight-per-pair matrix currently puts Bow at 51.0% overall. Individual weapon matchups still have counters; one damage scalar cannot erase every matchup interaction. Older reports from the single-file version are in `docs/balance-history/`.
 
 ## Running it
 
@@ -33,7 +33,7 @@ npm run type-check
 npm run dev:web        # standalone version on localhost, no Reddit needed
 ```
 
-The standalone version keeps its state in localStorage and has a few test buttons at the bottom of the page (next day, +1,000 coins, wipe save).
+The standalone version keeps its state in localStorage and has a few test buttons at the bottom of the page (next day, +1,000 coins, wipe save). A first-visit guide explains the daily fight, betting book, shared Armory, and daily rewards; Help can reopen it later.
 
 ### On Reddit
 
@@ -49,7 +49,7 @@ Installing the app on a subreddit creates the first post. After that the `daily-
 
 ### GitHub Pages
 
-`.github/workflows/deploy-pages.yml` builds the standalone version and publishes it on every push to `main`. In Settings → Pages, set the source to **GitHub Actions** (it used to deploy the root `index.html` from the branch, which no longer exists). The old single-file game is kept at `docs/legacy-index.html` for reference.
+`.github/workflows/deploy-pages.yml` builds the standalone version and publishes it on pushes to `main` or `devvit-game-of-the-day`, as well as manual workflow dispatch. In Settings → Pages, set the source to **GitHub Actions** (it used to deploy the root `index.html` from the branch, which no longer exists). The old single-file game is kept at `docs/legacy-index.html` for reference.
 
 `npm run build:offline` makes one self-contained HTML file in `dist/offline/` that runs straight from disk.
 

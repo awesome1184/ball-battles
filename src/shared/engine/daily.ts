@@ -4,6 +4,7 @@
 // learn the winner before betting.
 
 import { scoreExcitement, type ExcitementScore } from './excitement.ts';
+import type { FightReport } from '../api.ts';
 import { hashString, mulberry32 } from './rng.ts';
 import { runFight, type Side } from './sim.ts';
 import { WEAPONS, type ArmoryLevels, type WeaponId } from './weapons.ts';
@@ -38,6 +39,7 @@ export type Candidate = {
   winnerWeapon: WeaponId;
   seconds: number;
   excitement: ExcitementScore;
+  report: FightReport;
 };
 
 export type Search = {
@@ -73,13 +75,27 @@ export function tryCandidate(s: Search, salt: string, attempt: number): Candidat
   const seed = candidateSeed(s.date, salt, attempt);
   const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, DAILY.maxSeconds);
   if (out.timedOut || !out.winner || !out.winnerWeapon) return null;
+  const excitement = scoreExcitement(out.sim.excitement, out.seconds);
+  const hottest = out.sim.excitement.windows.reduce(
+    (best, window) => (window.left + window.right > best.left + best.right ? window : best),
+    { left: 0, right: 0 }
+  );
+  const winnerHp = out.sim.teams[out.winner].reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0);
   return {
     attempt,
     seed,
     winner: out.winner,
     winnerWeapon: out.winnerWeapon,
     seconds: Math.round(out.seconds * 100) / 100,
-    excitement: scoreExcitement(out.sim.excitement, out.seconds)
+    excitement,
+    report: {
+      damage: excitement.damage,
+      hottestWindow: { left: Math.round(hottest.left * 10) / 10, right: Math.round(hottest.right * 10) / 10 },
+      hits: out.sim.excitement.events.hit ?? 0,
+      parries: out.sim.excitement.events.parry ?? 0,
+      clashes: out.sim.excitement.events.clash ?? 0,
+      winnerHp: Math.round(winnerHp * 10) / 10
+    }
   };
 }
 
@@ -121,12 +137,26 @@ function tryRescueCandidate(s: Search, salt: string, attempt: number): Candidate
   const seed = candidateSeed(s.date, salt, attempt);
   const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
   if (!out.winner || !out.winnerWeapon) return null;
+  const excitement = scoreExcitement(out.sim.excitement, out.seconds);
+  const hottest = out.sim.excitement.windows.reduce(
+    (best, window) => (window.left + window.right > best.left + best.right ? window : best),
+    { left: 0, right: 0 }
+  );
+  const winnerHp = out.sim.teams[out.winner].reduce((sum, fighter) => sum + Math.max(0, fighter.hp), 0);
   return {
     attempt,
     seed,
     winner: out.winner,
     winnerWeapon: out.winnerWeapon,
     seconds: Math.round(out.seconds * 100) / 100,
-    excitement: scoreExcitement(out.sim.excitement, out.seconds)
+    excitement,
+    report: {
+      damage: excitement.damage,
+      hottestWindow: { left: Math.round(hottest.left * 10) / 10, right: Math.round(hottest.right * 10) / 10 },
+      hits: out.sim.excitement.events.hit ?? 0,
+      parries: out.sim.excitement.events.parry ?? 0,
+      clashes: out.sim.excitement.events.clash ?? 0,
+      winnerHp: Math.round(winnerHp * 10) / 10
+    }
   };
 }

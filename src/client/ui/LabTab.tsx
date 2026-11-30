@@ -50,8 +50,8 @@ export function LabTab({ state }: { state: StateResponse }) {
   const [tally, setTally] = useState<Tally | null>(null);
   const job = useRef(0);
 
-  const startPractice = (): void => {
-    unlock();
+  const startPractice = async (): Promise<void> => {
+    await unlock();
     const rivals = WEAPONS.filter((w) => w.id !== main);
     const rival = rivals[Math.floor(Math.random() * rivals.length)]!.id;
     setPractice({ left: main, right: rival });

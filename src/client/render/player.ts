@@ -43,8 +43,9 @@ export class FightPlayer {
   private labels: Label[] = [];
   private cues: Cue[] = [];
   private shake = 0;
-  speed = 1;
   muted = false;
+  private paused = false;
+  private readonly reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   constructor(canvas: HTMLCanvasElement, hooks: PlayerHooks = {}) {
     this.canvas = canvas;
@@ -66,6 +67,7 @@ export class FightPlayer {
   start(setup: FightSetup): void {
     this.stop();
     this.preview = null;
+    this.paused = false;
     this.sim = createSim({ ...setup, emit: true });
     this.sparks = [];
     this.labels = [];
@@ -77,9 +79,24 @@ export class FightPlayer {
     this.raf = requestAnimationFrame(this.frame);
   }
 
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.last = 0;
+    if (this.sim?.active && !this.raf) this.raf = requestAnimationFrame(this.frame);
+  }
+
   stop(): void {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
+    this.paused = false;
   }
 
   get running(): boolean {
@@ -104,6 +121,8 @@ export class FightPlayer {
     this.consume(sim);
     this.muted = muted;
     this.after = 0.6;
+    this.paused = false;
+    if (!this.raf) this.raf = requestAnimationFrame(this.frame);
   }
 
   resize(): void {
@@ -127,7 +146,7 @@ export class FightPlayer {
     const dt = Math.min(0.05, (time - this.last) / 1000);
     this.last = time;
     if (sim.active) {
-      this.acc += dt * this.speed;
+      this.acc += dt;
       let n = 0;
       while (this.acc >= STEP && n < 24 && sim.active) {
         step(sim);
@@ -150,6 +169,7 @@ export class FightPlayer {
   };
 
   private burst(x: number, y: number, color: string, count: number, force = 1): void {
+    if (this.reducedMotion) return;
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2;
       const s = (35 + rand() * 190) * force;
@@ -158,6 +178,7 @@ export class FightPlayer {
   }
 
   private say(x: number, y: number, text: string, color: string, big = false): void {
+    if (this.reducedMotion) return;
     // Labels that would stack on the same spot get nudged up instead.
     for (const l of this.labels) if (Math.abs(l.x - x) < 30 && Math.abs(l.y - y) < 12 && l.life > l.max * 0.5) y -= 14;
     this.labels.push({ x, y, text, color, life: big ? 1.4 : 0.85, max: big ? 1.4 : 0.85, big });
@@ -176,11 +197,11 @@ export class FightPlayer {
         const dy = e.ty - e.ay;
         const d = Math.hypot(dx, dy) || 1;
         this.burst(e.tx - (dx / d) * e.tr * 0.65, e.ty - (dy / d) * e.tr * 0.65, e.color, e.crit ? 18 : 9, e.crit ? 1.3 : 1);
-        this.cues.push({ x: e.tx, y: e.ty, angle: Math.atan2(dy, dx), weaponId: e.weaponId, color: e.color, life: 0.24, max: 0.24 });
+        if (!this.reducedMotion) this.cues.push({ x: e.tx, y: e.ty, angle: Math.atan2(dy, dx), weaponId: e.weaponId, color: e.color, life: 0.24, max: 0.24 });
         const n = Number.isInteger(e.amount) ? String(e.amount) : e.amount.toFixed(1);
         this.say(e.tx, e.ty - 26, `-${n}`, INK, e.amount >= 8);
         if (e.crit) this.say(e.tx, e.ty - 50, 'crit', '#b4432b', true);
-        if (e.amount >= 6) this.shake = Math.min(7, 2 + e.amount * 0.35);
+        if (e.amount >= 6 && !this.reducedMotion) this.shake = Math.min(7, 2 + e.amount * 0.35);
         if (loud) sfx.hit(e.weaponId, e.count, e.crit);
         break;
       }
@@ -225,13 +246,21 @@ export class FightPlayer {
         break;
       case 'ko':
         this.burst(e.x, e.y, e.color, 40, 1.5);
-        this.shake = 9;
+        this.say(e.x, e.y - 54, 'KNOCKOUT', e.color, true);
+        if (!this.reducedMotion) this.shake = 9;
         if (loud) sfx.ko();
         break;
     }
   }
 
   private animate(dt: number): void {
+    if (this.reducedMotion) {
+      this.sparks = [];
+      this.labels = [];
+      this.cues = [];
+      this.shake = 0;
+      return;
+    }
     const g = 520;
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i]!;
@@ -260,8 +289,8 @@ export class FightPlayer {
     const c = this.ctx;
     const size = this.canvas.width;
     const scale = size / VIEW.w;
-    const sx = this.shake ? (rand() - 0.5) * this.shake : 0;
-    const sy = this.shake ? (rand() - 0.5) * this.shake : 0;
+    const sx = !this.reducedMotion && this.shake ? (rand() - 0.5) * this.shake : 0;
+    const sy = !this.reducedMotion && this.shake ? (rand() - 0.5) * this.shake : 0;
     c.setTransform(scale, 0, 0, scale, (-VIEW.x + sx) * scale, (-VIEW.y + sy) * scale);
     c.clearRect(VIEW.x - 20, VIEW.y - 20, VIEW.w + 40, VIEW.h + 40);
     drawArenaFloor(c);

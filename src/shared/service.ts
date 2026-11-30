@@ -185,7 +185,8 @@ export async function prepareFight(env: Env, date: string, budgetMs: number): Pr
     winner: c.winner,
     winnerWeapon: c.winnerWeapon,
     seconds: c.seconds,
-    excitement: c.excitement.score
+    excitement: c.excitement.score,
+    report: c.report
   };
   await env.kv.set(K.fight(date), JSON.stringify(fight), { nx: true });
   await env.kv.set(K.search(date), JSON.stringify(search));
@@ -432,14 +433,13 @@ export async function getSplash(env: Env, requested?: string | null): Promise<Sp
   let coins: number | null = null;
   let payoutWaiting = false;
   if (name) {
-    const u = await env.kv.hGetAll(K.user(name));
-    coins = u.coins !== undefined ? Number(u.coins) : ECONOMY.startingCoins;
+    coins = await coinBalance(env, name);
     const mine = await env.kv.hGetAll(K.myBets(name));
     payoutWaiting = Object.entries(mine).some(([d, raw]) => d < today && (JSON.parse(raw) as StoredBet).paid === undefined);
   }
-  return { type: 'splash', date, today, number: fightNumber(date), left: matchup.left, right: matchup.right, pool, bet, watched, coins, payoutWaiting };
+  const next = date === today ? await nextBook(env, name, today, watched) : null;
+  return { type: 'splash', date, today, number: fightNumber(date), left: matchup.left, right: matchup.right, pool, bet, watched, coins, payoutWaiting, next };
 }
-
 export async function placeBet(env: Env, req: BetRequest): Promise<StateResponse> {
   const name = needName(env);
   const today = todayKey(env.now());

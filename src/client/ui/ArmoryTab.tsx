@@ -73,7 +73,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
           <button key={x.id} type="button" aria-pressed={x.id === id} onClick={() => setId(x.id)}>
             <BallIcon id={x.id} size={56} />
             <b>{x.name}</b>
-            <small>lv {total(x.id)}</small>
+            <small>{total(x.id)} upgrades</small>
           </button>
         ))}
       </div>
@@ -84,9 +84,12 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
           <h2>{w.name}</h2>
           <p>{w.blurb}</p>
           {me && (
-            <button type="button" className="linkish" disabled={me.champion === id} onClick={() => void makeMain()}>
-              {me.champion === id ? 'Your main' : 'Make it my main'}
-            </button>
+            <>
+              <button type="button" className="linkish" disabled={me.champion === id} onClick={() => void makeMain()}>
+                {me.champion === id ? 'Your main' : 'Make it my main'}
+              </button>
+              <p className="note champion-note">Your main is used for Lab practice only. Daily matchups are selected for the whole community.</p>
+            </>
           )}
         </div>
       </div>
@@ -113,6 +116,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
               <div className="pot-desc">
                 {s.desc}
                 {usable && slot && !maxed && ` ${money(slot.progress)} of ${money(slot.cost)} to the next level.`}
+                {usable && !maxed && ` Next level adds ${pct(s.baseGain * (lv + 1))} to this stat.`}
                 {maxed && ' Maxed out.'}
               </div>
               <div className="ruler" aria-hidden="true">
