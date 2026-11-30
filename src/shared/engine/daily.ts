@@ -89,6 +89,15 @@ export function tryCandidate(s: Search, salt: string, attempt: number): Candidat
  */
 export function advanceSearch(s: Search, salt: string, deadline: () => boolean): Search {
   while (!s.done && !deadline()) {
+    if (s.next >= DAILY.maxAttempts * 2) {
+      const c = tryRescueCandidate(s, salt, s.next);
+      s.next += 1;
+      if (c) s.done = c;
+      else if (s.next >= DAILY.maxAttempts * 2 + DAILY.lastResortAttempts) {
+        throw new Error(`Daily fight fallback exhausted ${DAILY.lastResortAttempts} bounded attempts for ${s.matchup.left} vs ${s.matchup.right}`);
+      }
+      continue;
+    }
     const c = tryCandidate(s, salt, s.next);
     s.next += 1;
     if (c) {
@@ -98,32 +107,26 @@ export function advanceSearch(s: Search, salt: string, deadline: () => boolean):
     if (s.next % DAILY.batch === 0) {
       if (s.best) s.done = s.best;
       else if (s.next >= DAILY.maxAttempts && s.fallback) s.done = s.fallback;
-      else if (s.next >= DAILY.maxAttempts * 2) s.done = lastResort(s, salt);
     }
   }
   return s;
 }
 
 /**
- * Bounded final fallback. Tries at most 24 deterministic 15-minute fights.
- * Every accepted result is a real knockout, so the client replay agrees with
- * the server. If all attempts fail, generation reports an explicit error
- * rather than consuming an unbounded amount of CPU.
+ * One bounded rescue attempt. Called inside advanceSearch's deadline-aware
+ * loop, so attempts are persisted and resumed instead of running in one
+ * uninterruptible fallback loop.
  */
-function lastResort(s: Search, salt: string): Candidate {
-  for (let offset = 0; offset < DAILY.lastResortAttempts; offset++) {
-    const attempt = s.next + offset;
-    const seed = candidateSeed(s.date, salt, attempt);
-    const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
-    if (!out.winner || !out.winnerWeapon) continue;
-    return {
-      attempt,
-      seed,
-      winner: out.winner,
-      winnerWeapon: out.winnerWeapon,
-      seconds: Math.round(out.seconds * 100) / 100,
-      excitement: scoreExcitement(out.sim.excitement, out.seconds)
-    };
-  }
-  throw new Error(`Daily fight fallback exhausted ${DAILY.lastResortAttempts} bounded attempts for ${s.matchup.left} vs ${s.matchup.right}`);
+function tryRescueCandidate(s: Search, salt: string, attempt: number): Candidate | null {
+  const seed = candidateSeed(s.date, salt, attempt);
+  const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
+  if (!out.winner || !out.winnerWeapon) return null;
+  return {
+    attempt,
+    seed,
+    winner: out.winner,
+    winnerWeapon: out.winnerWeapon,
+    seconds: Math.round(out.seconds * 100) / 100,
+    excitement: scoreExcitement(out.sim.excitement, out.seconds)
+  };
 }
