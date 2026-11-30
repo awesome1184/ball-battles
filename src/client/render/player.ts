@@ -228,8 +228,6 @@ export class FightPlayer {
         this.shake = 9;
         if (loud) sfx.ko();
         break;
-      case 'overtime':
-        break;
     }
   }
 
