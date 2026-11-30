@@ -130,6 +130,7 @@ test('payout ledger recovers after a crash without crediting twice', async () =>
   await watch(ana);
   await placeBet(ana, { side: 'left', amount: 50 });
   w.advance(1);
+  await watch(ana);
 
   const originalHSet = w.kv.hSet.bind(w.kv);
   let failOnce = true;
