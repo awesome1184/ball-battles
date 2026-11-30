@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hashString } from '../src/shared/engine/rng.ts';
 import { runFight } from '../src/shared/engine/sim.ts';
-import { BALANCE, WEAPONS, type WeaponId } from '../src/shared/engine/weapons.ts';
+import { BALANCE, WEAPONS } from '../src/shared/engine/weapons.ts';
 
 const args = process.argv.slice(2);
 const perOpponent = Math.max(50, Math.floor(Number(args[0] ?? 300)));
@@ -58,9 +58,15 @@ if (!best) throw new Error('Bow tuning produced no measurement.');
 const finalDamage = Number(best.damage.toFixed(3));
 const sourcePath = fileURLToPath(new URL('../src/shared/engine/weapons.ts', import.meta.url));
 const source = readFileSync(sourcePath, 'utf8');
-const pattern = /(bow: \\{ damage: )[\\d.]+(, cooldown:)/;
-if (!pattern.test(source)) throw new Error('Could not locate BALANCE.bow.damage in weapons.ts.');
-writeFileSync(sourcePath, source.replace(pattern, `$1${finalDamage}$2`));
+const marker = 'bow: { damage: ';
+const markerIndex = source.indexOf(marker);
+if (markerIndex < 0) throw new Error('Could not locate BALANCE.bow.damage in weapons.ts.');
+const valueStart = markerIndex + marker.length;
+const valueEnd = source.indexOf(',', valueStart);
+if (valueEnd < 0 || !/^\\d+(?:\\.\\d+)?$/.test(source.slice(valueStart, valueEnd).trim())) {
+  throw new Error('BALANCE.bow.damage is not in the expected numeric format.');
+}
+writeFileSync(sourcePath, source.slice(0, valueStart) + finalDamage.toFixed(3) + source.slice(valueEnd));
 console.log(
   `selected Bow damage=${finalDamage.toFixed(3)}  ` +
   `sampled win rate=${(best.rate * 100).toFixed(1)}% (target 48-52%)`
