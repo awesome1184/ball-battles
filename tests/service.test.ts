@@ -123,3 +123,32 @@ test('the recap names yesterday’s winner', async () => {
   const text = await recapText(w.as(null), new Date(t0 + DAY).toISOString().slice(0, 10));
   assert.ok(text && /beat/.test(text) && /2 people bet/.test(text), text ?? '');
 });
+
+test('payout ledger recovers after a crash without crediting twice', async () => {
+  const w = world();
+  const ana = w.as('ana');
+  await watch(ana);
+  await placeBet(ana, { side: 'left', amount: 50 });
+  w.advance(1);
+
+  const originalHSet = w.kv.hSet.bind(w.kv);
+  let failOnce = true;
+  w.kv.hSet = async (key, values) => {
+    if (failOnce && key === 'mybets:ana') {
+      failOnce = false;
+      throw new Error('simulated interruption after payout ledger write');
+    }
+    return originalHSet(key, values);
+  };
+  await assert.rejects(getState(ana), /simulated interruption/);
+  const recovered = await getState(ana);
+  const bet = recovered.bet;
+  const fight = recovered.fight;
+  assert.ok(bet);
+  assert.ok(fight);
+  const won = bet.side === fight.winner;
+  const expected = ECONOMY.startingCoins - 50 + (won ? Math.floor(50 * bet.odds) : 0);
+  assert.equal(recovered.me?.coins, expected);
+  await getState(ana);
+  assert.equal((await getState(ana)).me?.coins, expected);
+});
