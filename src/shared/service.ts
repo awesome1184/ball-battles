@@ -74,6 +74,7 @@ const K = {
   watched: (d: string) => `watched:${d}`,
   claims: (d: string) => `claims:${d}`,
   settled: (d: string) => `settled:${d}`,
+  payouts: (n: string) => `payouts:${n}`,
   user: (n: string) => `user:${n}`,
   myBets: (n: string) => `mybets:${n}`,
   armory: 'armory',
@@ -238,31 +239,37 @@ async function readUser(env: Env, name: string): Promise<UserRow> {
   await touchUser(env, name);
   const h = await env.kv.hGetAll(K.user(name));
   return {
-    coins: Number(h.coins ?? ECONOMY.startingCoins),
+    coins: Number(h.coins ?? ECONOMY.startingCoins) + Object.values(await env.kv.hGetAll(K.payouts(name))).reduce((sum, raw) => sum + (JSON.parse(raw) as Payout).payout, 0),
     streak: Number(h.streak ?? 0),
     lastClaim: h.lastClaim ?? '',
     champion: isWeaponId(h.champion) ? h.champion : 'sword',
-    picks: Number(h.picks ?? 0),
-    wins: Number(h.wins ?? 0),
-    best: Number(h.best ?? 0),
+    picks: Object.keys(await env.kv.hGetAll(K.payouts(name))).length,
+    wins: Object.values(await env.kv.hGetAll(K.payouts(name))).filter((raw) => (JSON.parse(raw) as Payout).won).length,
+    best: Math.max(0, ...Object.values(await env.kv.hGetAll(K.payouts(name))).map((raw) => (JSON.parse(raw) as Payout).payout)),
     watched: Number(h.watched ?? 0),
     payout: h.payout ? (JSON.parse(h.payout) as Payout) : null
   };
 }
 
+async function coinBalance(env: Env, name: string): Promise<number> {
+  const [user, payouts] = await Promise.all([env.kv.hGetAll(K.user(name)), env.kv.hGetAll(K.payouts(name))]);
+  const credits = Object.values(payouts).reduce((sum, raw) => sum + (JSON.parse(raw) as Payout).payout, 0);
+  return Number(user.coins ?? ECONOMY.startingCoins) + credits;
+}
+
 async function addCoins(env: Env, name: string, by: number): Promise<number> {
-  const coins = await env.kv.hIncrBy(K.user(name), 'coins', by);
+  await env.kv.hIncrBy(K.user(name), 'coins', by);
+  const coins = await coinBalance(env, name);
   await env.kv.zAdd(K.purse, name, coins);
   return coins;
 }
 
 /** Takes coins only if the player has them. */
 async function spend(env: Env, name: string, amount: number): Promise<number> {
-  const left = await env.kv.hIncrBy(K.user(name), 'coins', -amount);
-  if (left < 0) {
-    await env.kv.hIncrBy(K.user(name), 'coins', amount);
-    fail('Not enough coins.');
-  }
+  const balance = await coinBalance(env, name);
+  if (balance < amount) fail('Not enough coins.');
+  await env.kv.hIncrBy(K.user(name), 'coins', -amount);
+  const left = balance - amount;
   await env.kv.zAdd(K.purse, name, left);
   return left;
 }
@@ -292,18 +299,10 @@ async function settle(env: Env, name: string, today: string): Promise<void> {
   for (const [date, raw] of due) {
     const fight = await prepareFight(env, date, 8000);
     if (!('seed' in fight)) continue;
-    // Only one request gets to pay any given bet.
-    if ((await env.kv.hSetNX(K.settled(date), name, '1')) === 0) continue;
     const bet = JSON.parse(raw) as StoredBet;
     const won = bet.side === fight.winner;
     const payout = won ? Math.floor(bet.amount * bet.odds) : 0;
-    if (payout) await addCoins(env, name, payout);
-    await env.kv.hIncrBy(K.user(name), 'picks', 1);
-    if (won) await env.kv.hIncrBy(K.user(name), 'wins', 1);
-    const best = Number((await env.kv.hGet(K.user(name), 'best')) ?? 0);
-    if (payout > best) await env.kv.hSet(K.user(name), { best: String(payout) });
-    await env.kv.hSet(K.myBets(name), { [date]: JSON.stringify({ ...bet, paid: payout, winner: fight.winnerWeapon }) });
-    paid.push({
+    const record: Payout = {
       date,
       pick: bet.side === 'left' ? bet.left : bet.right,
       winner: fight.winnerWeapon,
@@ -313,13 +312,24 @@ async function settle(env: Env, name: string, today: string): Promise<void> {
       payout,
       others: 0,
       othersPaid: 0
-    });
+    };
+    // The payout ledger is the source of truth. hSetNX makes each dated
+    // credit unique; balances are derived from the ledger, so a crash before
+    // the ticket is marked paid can safely resume without paying twice.
+    await env.kv.hSetNX(K.payouts(name), date, JSON.stringify(record));
+    const stored = await env.kv.hGet(K.payouts(name), date);
+    const settled = stored ? (JSON.parse(stored) as Payout) : record;
+    await env.kv.hSet(K.myBets(name), { [date]: JSON.stringify({ ...bet, paid: settled.payout, winner: settled.winner }) });
+    await env.kv.hSet(K.user(name), { payout: JSON.stringify(settled) });
+    const coins = await coinBalance(env, name);
+    await env.kv.zAdd(K.purse, name, coins);
+    paid.push(settled);
   }
   const last = paid.at(-1);
   if (last) {
     const earlier = paid.slice(0, -1);
     last.others = earlier.length;
-    last.othersPaid = earlier.reduce((s, p) => s + p.payout, 0);
+    last.othersPaid = earlier.reduce((sum, p) => sum + p.payout, 0);
     await env.kv.hSet(K.user(name), { payout: JSON.stringify(last) });
   }
 }
