@@ -163,8 +163,8 @@ export const WEAPONS: readonly Weapon[] = [
     short: 'DUP',
     color: '#d92bbd',
     ball: '#e900d1',
-    blurb: 'No weapon at all. Every sixth hit its team lands spawns a full-health clone. Pop the original and they all go.',
-    grows: 'a clone every 6 team hits',
+    blurb: 'No weapon at all. Every 14 seconds, each living ball spawns a clone with its current HP. Pop the original and they all go.',
+    grows: 'a clone every 14 seconds',
     width: 0,
     spin: 0,
     hitDelay: 0.68,
@@ -187,7 +187,6 @@ export function isWeaponId(id: unknown): id is WeaponId {
 export const RULES = {
   /** Sword spins 1.27 rev/s (8 rad/s) in the videos; every weapon keeps its ratio to Sword. */
   spinMultiplier: 8 / 2.2,
-  overtimeStart: 40,
   /** ≈ 2.1 arena widths/s². */
   gravity: 720,
   /** Spin cap for everything except Dagger, and Hammer's damage cap. */
