@@ -1,11 +1,11 @@
 // Round-robin at base stats with the real engine. Writes the table the Lab
-// shows: npm run balance -- 50
+// shows: npm run balance -- 500
 import { writeFileSync } from 'node:fs';
 import { hashString } from '../src/shared/engine/rng.ts';
 import { runFight } from '../src/shared/engine/sim.ts';
 import { WEAPONS } from '../src/shared/engine/weapons.ts';
 
-const perPair = Number(process.argv[2] ?? 50);
+const perPair = Number(process.argv[2] ?? 500);
 const ids = WEAPONS.map((w) => w.id);
 const wins: number[][] = ids.map(() => ids.map(() => 0));
 let fights = 0;
