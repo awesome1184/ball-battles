@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { advanceSearch, dailyMatchup, DAILY, newSearch } from '../src/shared/engine/daily.ts';
 import { datan2, dcos, dsin } from '../src/shared/engine/dmath.ts';
 import { createSim, initiativeOrder, runFight, STEP, step, weaponSegment } from '../src/shared/engine/sim.ts';
-import { WEAPONS } from '../src/shared/engine/weapons.ts';
+import { BALANCE, WEAPONS } from '../src/shared/engine/weapons.ts';
 
 test('deterministic trig stays within an ulp or two of Math', () => {
   let worst = 0;
@@ -144,7 +144,7 @@ test('Bow arrows spawn from the current weapon tip and follow its current angle'
   assert.ok(Math.abs(sim.arrows[1]!.vy - firstVy) > 1, 'queued arrow uses the bow’s later angle');
 });
 
-test('Bow arrows deal one base damage per hit', () => {
+test('Bow arrows deal the tuned base damage per hit', () => {
   const sim = createSim({ left: 'bow', right: 'duplicator', seed: 654 });
   const bow = sim.teams.left[0]!;
   const target = sim.teams.right[0]!;
@@ -165,5 +165,5 @@ test('Bow arrows deal one base damage per hit', () => {
 
   step(sim);
 
-  assert.equal(target.hp, 99);
+  assert.ok(Math.abs(target.hp - (100 - BALANCE.bow.damage)) < 1e-10);
 });
