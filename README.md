@@ -1,59 +1,83 @@
 # Ball Battles
 
-A dependency-free browser game prototype. The entire game currently lives in index.html; there is no build step, package install, or backend.
+Two balls with weapons bounce around a box until one of them is out of HP. One fight a day, the same for everyone in the subreddit. When today's fight ends, the book opens on tomorrow's, and your ticket pays out when you watch that fight.
 
-## Run in Codespaces
+Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app (interactive post + server + Redis), and there's also a standalone build that runs entirely in the browser for testing.
 
-Open this repository in a Codespace, then run:
+## How a day works
 
-    python3 -m http.server 8000 --bind 0.0.0.0
+- At 00:00 UTC the app posts that day's fight and pins it. The matchup comes from the date.
+- The server picks the actual fight: it simulates 500 seeded tries of the matchup, keeps the knockouts that finish inside two minutes, and takes the most exciting one (scored from HP damage in 5-second windows, nothing weapon-specific). The seeds include a secret generated at install time, so nobody can run the search themselves and peek at the winner.
+- Players back a side. Odds come from how many people are on each side (0.78 ÷ share, clamped to 1.12–2.65) and lock when you place the bet.
+- Bets are always on tomorrow's fight. The book opens for you once you've watched today's, and closes at 00:00 UTC. Upgrades chipped in before then still count, so backers can push their side.
+- A ticket settles the moment you watch its fight (or on your next visit after that day, if you never do). There's a little slip that says how it went.
+- Coins also go into the armory: one community pot per weapon per stat. Pots level up on a square curve, and the levels are frozen into each day's fight at midnight, so whatever people chip in today shows up tomorrow.
+- A comment on the new post recaps yesterday: who won, how the crowd bet, the biggest payout.
 
-Open the forwarded port 8000 in the Ports panel. The game is served from the repository root.
+The fight engine is deterministic. The server only sends a seed, and every client replays the same fight from it. `sin`, `cos` and `atan2` are ports of fdlibm (`src/shared/engine/dmath.ts`) because the built-in `Math` versions can differ in the last bit between Chrome and the iOS app, and that's enough to change the winner.
 
-## Publish with GitHub Pages
+## Weapons
 
-1. Open Settings → Pages for this repository.
-2. Under Build and deployment, choose Deploy from a branch.
-3. Select branch main and folder /(root), then save.
-4. Once GitHub Pages finishes publishing, open:
+Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance and Duplicator. Each one grows in its own way with every hit (Sword +1 damage, Bow +1 arrow a volley, Trident's whirlpool pulls harder, and so on). Numbers live in `src/shared/engine/weapons.ts`.
 
-https://awesome1184.github.io/ball-battles/
+`npm run balance -- 50` reruns the round-robin and rewrites the table the Lab shows. The physics, hit freeze and Dagger now follow measurements from Earclacks' videos (`docs/earclacks/MEASUREMENTS.md`). Balance changes on top of the measurements: weapons are short like Earclacks' (Sword's tip at about 2.2 ball radii, the rest a bit longer, capped at 60px with upgrades); Dagger uses the current wiki rule (+3.8 attack speed per hit, shrinking 2% each hit, capped at 200); Duplicator clones copy the parent's HP and cap at 8; Bow arrows fly straight; every weapon's main timer was tuned by `tools/tune.ts` toward even matchups. The tuning workflow checks 300 paired-seed fights against each opponent and adjusts Bow damage toward a 48–52% overall win rate. The Lab's generated 500-fight-per-pair matrix shows the individual matchup results. Individual weapon matchups still have counters; one damage scalar cannot erase every matchup interaction. Older reports from the single-file version are in `docs/balance-history/`.
 
-No GitHub Actions workflow is required for this setup.
+## Running it
 
-## Visual direction
+Node 22.12 or newer.
 
-The live page follows the visual guide in `DESIGN.md`: a flat blue backdrop, cream paper panels, ink outlines and offset shadows, flat red/green corners, a ticket-style prediction slip, sentence-case copy, and pixel-art weapon previews from the Pixor CC0 weapon library, with local fallback sprites if the hosted images fail to load. All interface and arena text uses a clear system sans-serif font for readability. The battle engine remains in the standalone `index.html`; the `/ui` scaffold is a reference for the design and future extraction, not a replacement runtime.
+```bash
+npm install
+npm run test:unit      # engine and service tests
+npm run type-check
+npm run dev:web        # standalone version on localhost, no Reddit needed
+```
 
-## Earclacks-inspired fight presentation
+The standalone version keeps its state in localStorage and has a few test buttons at the bottom of the page (next day, +1,000 coins, wipe save). A first-visit guide explains the daily fight, betting book, shared Armory, and daily rewards; Help can reopen it later.
 
-The battle stage uses a square arena, compact matchup header with weapon icons, larger weapon-specific stat readouts, and distinct attack-hit indicators. Every armed weapon now begins at the outer edge of its fighter ball; listed reach is the length extending from the ball surface, and the visual attachment point matches the melee hit / parry segment origin. Fighters now actively steer horizontally according to weapon-specific movement profiles; successful melee hits add a short forward lunge. Bow maintains a ranged gap; its grip is drawn just beyond the orb's front edge, its limbs stay perpendicular to the firing axis, and 500px/s arrows travel along the direction captured when each volley begins, without auto-aim or target-leading. Its base volley cooldown is 1.485 seconds. Each volley starts with three arrows and gains one arrow per landed hit with no upper cap; every arrow in a given volley shares the same firing angle. Other weapons close to different preferred distances. This is a movement and combat presentation change only; daily coins, predictions, upgrades, simulation tools, records, and the battle engine remain in place.
+### On Reddit
 
-## Weapon art
+```bash
+npm run login          # devvit login
+npm run dev            # devvit playtest: makes r/<app>_dev and a test post
+npm run deploy         # type-check, tests, then devvit upload
+```
 
-The battle arena loads front-view pixel-art PNGs from [Pixor's free weapons library](https://pixor.art/library/weapons/), whose library assets are released under **CC0 1.0**. Used sprites: [sword](https://pixor.art/library/files/sword/sword.png), [dagger](https://pixor.art/library/files/dagger/dagger.png), [spear](https://pixor.art/library/files/spear/spear.png), [battle axe](https://pixor.art/library/files/axe/axe.png), [war hammer](https://pixor.art/library/files/hammer/hammer.png), [war scythe](https://pixor.art/library/files/war-scythe/war-scythe.png), [shuriken](https://pixor.art/library/files/shuriken/shuriken.png) (used for Chakram), [trident](https://pixor.art/library/files/trident/trident.png), [bow](https://pixor.art/library/files/bow/bow.png), and [lance](https://pixor.art/library/files/lance/lance.png). The existing hand-drawn sprites remain as an offline/load-failure fallback; Duplicator remains unarmed.
+The app name is `ball-battles` in `devvit.json`. If Reddit says it's taken, change it there and in `package.json` before the first upload.
 
+Installing the app on a subreddit creates the first post. After that the `daily-post` job does it every night at 00:01 UTC, and moderators get a **Ball Battles: post today's fight** menu item in case a day gets missed. The `prepare` job runs every 10 minutes and finishes the day's fight search if a request didn't already.
 
-## Prototype features
+### GitHub Pages
 
-- Daily deterministic weapon matchup with an animated canvas battle. Every fighter starts at exactly 100 HP, including Duplicator's main ball and its full-health clones. All fights use 1.5× weapon rotation. Matches have no time limit or overtime damage: a side wins only when every opposing ball has been eliminated.
-- Square 336×336 battle arena with a compact matchup header, small weapon icons, flat circular fighter orbs in weapon-specific colors, fine black outlines, and centered high-contrast HP numbers. Weapon sprites prioritize instantly recognizable silhouettes over surface detail: bold shapes, flat fills, sharp outlines, and at most four opaque colors per sprite (outline, main color, shadow, highlight). Tiny bevels, extra material textures, and decorative fittings are removed. Lance is solid gold with a temporary blue shield only while charging; Duplicator is magenta with a small star marker on each clone.
-- Gravity-driven arena physics with strong horizontal pursuit and momentum-driven bouncing. Melee fighters continually close toward opponents instead of backing away when they enter weapon range; Bow alone keeps a looser ranged gap. Fighters retain their velocity through wall and floor rebounds, with small deterministic angle changes to keep trajectories varied. Ball-to-ball collisions are elastic, so body contact creates visible rebounds rather than damping everyone to a stop. Bow projectiles test every living opponent along their actual path, including Duplicator bodies, while still firing strictly along the bow's current rotation. Successful melee hits produce a brief lunge and a distinct weapon-colored slash, thrust, sweep, or impact cue. The Trident whirlpool pulls over a 165px radius, centered on the end of its reach extending from the ball edge. Hits cause a hidden, fixed 0.05-second impact-frame interruption while body movement continues. All weapons rotate 1.5× faster than the prior tuning; Bow retains its additional 4× rotation multiplier, and rotation is capped at 32 radians per second.
-- Opposing pixel-art weapons physically clash as they rotate. Parries trigger a gold flash, sparks, brief stagger, and reverse the rotation direction of the involved weapons without pushing the balls. Weapon guards can also catch arrows; Hammer attacks remain unparryable.
-- Per-hit weapon growth is temporary for that fight; a new fight starts from each weapon's base combat values.
-- Damage growth is additive rather than multiplicative. Weapon-specific movement steers fighters toward their preferred engagement distance, while Bow backs away to preserve a ranged gap. Trident's whirlpool follows its rotating weapon head and actively pulls every nearby living ball toward it.
-- Each weapon has only one or two hit-scaling attributes, and the arena footer displays only those attributes: Sword starts at 1 damage, gains +1 damage per hit, has 72px of reach, and uses a 2.2 base rotation speed; Dagger gains 8% compounding spin speed per hit; Spear starts with 36px of reach extending from the ball edge, gains +0.5 damage and +3.6px reach per hit, grows visibly with uncapped reach, and has a 1.5× thicker visual shaft without changing its hitbox; Axe starts at 3% critical chance and 3 critical damage, gains +1 percentage point of chance and +0.5 critical damage per hit, and always deals exactly 1 damage on non-critical hits; Hammer starts at 1 spin speed, uses spin speed as damage, winds up at 1.25 spin-speed units per second, gains +0.5 maximum spin speed per hit, and resets to 1 before winding up again. Hammer attacks cannot be parried; Hammer can parry other weapons, but its own rotation never reverses from a parry or weapon clash; Scythe adds +0.09 poison DPS per hit; Chakram gains 4.75% compounding spin speed and +0.05 damage per hit; Trident starts at 300 pull strength, gains +0.5 damage and +20 pull strength per hit, and keeps its whirlpool radius fixed at 165px; Bow fires 500px/s arrows with a 1.485-second base volley cooldown, starts with three arrows per volley, gains one additional arrow per landed arrow without a maximum volley cap, and fires every arrow in a volley at the same snapshotted angle; Lance gains +2 charge damage per hit and charges along its weapon's pointing angle, starting at 16px/s and accelerating to 440px/s; Duplicator creates one clone every six team hits, up to six balls. Successful hits cause a hidden, fixed 0.05-second impact-frame interruption. It does not scale with weapon or hit count.
-- Daily coin claim, one prediction per daily matchup, and simulated community odds.
-- Eleven weapon balls: Sword, Dagger, Spear, Axe, Hammer, Scythe, Chakram, Trident, Bow, Lance, and Duplicator. Eight armed weapons have 96px of reach measured from the ball edge; Sword starts with 72px and Spear with 36px. Lance's sprite is rendered at 1.28× artwork scale without changing its reach. Weapon-size upgrades can raise each weapon's base reach to 102px (1.7× the 60px ball diameter), while Spear's uncapped per-hit growth can extend beyond that limit. Duplicator remains deliberately unarmed. Its main ball gains +0.2 damage per main-ball hit, and a full-health 100-HP clone spawns every 6 team hits (up to 6 balls). Clones deal 0.45 contact damage, spawn from the main ball, and can screen it from nearby attackers. If the main dies, the entire swarm is eliminated.
-- Per-weapon, per-stat level pools for base damage, scaling, weapon size, projectile rate, attack speed, and spin speed. Each contribution adds 50 coins to that stat's progress bar; the next level costs 50 × (level + 1)² coins. Stat gains start at 1% or 2% per level, and the gain per new level increases linearly (for example, a 2% stat gains +2%, then +4%, then +6%). The prototype stores these pools locally; global cross-player sharing requires the Devvit backend.
-- The daily path is: watch the current daily fight, receive the previous day's bet payout on the next daily visit with a one-time animated win/loss reveal, then upgrade the weapon you backed or open Simulate.
-- Starting a new live fight, including a practice fight or matchup batch, immediately cancels the previous live fight without recording an unfinished result. The main fight button remains available during a live fight to restart it.
-- Daily fight selection simulates batches of 500 deterministic candidates for the day's weapon pairing. A candidate qualifies only if it ends in a knockout within 120 seconds and reaches at least 2.00 excitement; the highest-scoring qualifying candidate wins, and the exact selected seed is replayed for the viewer. If a batch has no qualifying knockout, further 500-candidate batches are searched, with another batch available to start if the initial search limit is reached. The daily selection status shows the score, threshold, and damage activity. Large weapon-specific combat statistics sit immediately beneath the square arena, colored to match each fighter.
-- Excitement scoring is weapon-neutral and uses five-second windows. Each window's intensity is `ln(1 + left-side HP damage) + ln(1 + right-side HP damage)`. The score is 65% of average window intensity plus 35% of the average of the three strongest windows, multiplied by `0.75 + 0.25 × active-window ratio`. This rewards sustained exchanges, gives equal credit to damage from either side, and compresses extreme damage bursts with a logarithm. Only actual HP damage contributes: there are no separate points for hit count, critical-hit labels, parries, clashes, arrow launches, clone spawns, Lance charges, winner identity, or remaining winner HP. Empty windows count against the average; movement and elapsed time alone score nothing.
-- Live practice uses your trained favorite weapon against a randomly selected opponent. The Matchup Simulator lets you choose any two weapons and run 10, 25, 50, or 100 seeded fights using the actual battle engine. Starting sides alternate, results include win counts, draw/timeouts, and fight durations, and the test runs do not modify your save.
-- Latest 11-weapon round-robin: 55 unique pairings, 50 deterministic fights each, 2,750 total using the actual `simulateOneMatchup` engine from this version. Each weapon fought 500 times; 2,748 fights ended decisively and two reached the 360-second cap (Spear–Bow and Trident–Bow), with no other draws. Trident led at 86.6%, followed by Chakram at 83.4% and Sword at 80.8%; Bow had 14 wins (2.8%). The matrix below uses 50 fights per pairing, with values rounded to 2% increments. Full pair-by-pair wins and durations: [`BALANCE_SIMULATION_2026-11-16-SURFACE-ORIGIN-50-FIGHTS.md`](./BALANCE_SIMULATION_2026-11-16-SURFACE-ORIGIN-50-FIGHTS.md).
-- Battle audio uses real OGG recordings from Kenney’s Impact Sounds pack (CC0 1.0), loaded from a CDN on demand; the pack license and source manifest are in `assets/sfx/`. Weapon hits draw from material-appropriate metal, plate, punch, wood, and soft-impact recordings. Clashes and parries use metallic strikes and bell rings; wall rebounds, ball collisions, Bow releases, and knockouts have their own recorded samples. Recordings are decoded once through WebAudio, varied slightly in playback rate and volume, capped at 8 simultaneous voices, and controlled by the existing sound toggle. No generated oscillator or filtered-noise sound effects remain.
+`.github/workflows/deploy-pages.yml` builds the standalone version and publishes it on pushes to `main` or `devvit-game-of-the-day`, as well as manual workflow dispatch. In Settings → Pages, set the source to **GitHub Actions** (it used to deploy the root `index.html` from the branch, which no longer exists). The old single-file game is kept at `docs/legacy-index.html` for reference.
 
-## Current prototype boundaries
+`npm run build:offline` makes one self-contained HTML file in `dist/offline/` that runs straight from disk.
 
-Coins, upgrades, predictions, and records are stored in the current browser using localStorage. They do not sync between players or devices. The official daily matchup is generated from the date, so players load the same matchup and deterministic fight simulation, but the displayed community percentages are currently demo values rather than a live shared pool. There is no account system or server-side validation yet.
+## Things you might want to tune
+
+- `ECONOMY` in `src/shared/service.ts`: starting coins (350), daily coins (100 plus 10 per streak day), bet limits (10–500), the odds formula.
+- `FIRST_DAY` in `src/shared/engine/date.ts`: the date that counts as fight no. 1.
+- `CHIP_IN` and the stat gains in `weapons.ts`. With a busy subreddit the pots will climb fast; the square cost curve slows it down, but keep an eye on it.
+- `DAILY` in `src/shared/engine/daily.ts`: how many tries per batch, the two-minute cap and the excitement threshold.
+
+## Layout
+
+```
+src/shared/engine/   the fight: weapons, physics, daily search, deterministic trig
+src/shared/service.ts coins, bets, payouts, armory, posts (runs on Redis or in memory)
+src/server/          Devvit server: API routes, scheduler jobs, triggers, menu item
+src/client/          splash (the post in the feed) and the full game
+tests/               node:test, run with --experimental-strip-types
+tools/balance.ts     round-robin balance run
+tools/tune.ts        nudges cooldowns toward 50% win rates
+```
+
+## Hackathon checklist
+
+- App listing: `https://developers.reddit.com/apps/ball-battles` (exists after the first `devvit upload`).
+- A public test subreddit (under 200 members) with the app installed and today's post up.
+- Don't run `devvit publish` during judging; keep the app uploaded and playtestable.
+
+## Credits
+
+Impact sounds by Kenney (CC0), see `src/client/sfx/`. Fonts: Barlow Condensed and Courier Prime (SIL OFL), bundled through Fontsource. Weapon sprites are tiles from Kenney's 1-Bit Pack (CC0), stored in `src/client/render/sprites.ts` and stretched to each weapon's hit length.
