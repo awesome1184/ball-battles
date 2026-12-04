@@ -7,7 +7,7 @@ Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app
 ## How a day works
 
 - At 00:00 UTC the app posts that day's fight and pins it. The matchup comes from the date.
-- The server picks the actual fight: it simulates 500 seeded tries of the matchup, keeps the knockouts that finish inside two minutes, and takes the most exciting one (scored from HP damage in 5-second windows, nothing weapon-specific). The seeds include a secret generated at install time, so nobody can run the search themselves and peek at the winner.
+- The server picks the actual fight: it searches up to 2,000 seeded tries in batches of 500, keeps only knockouts that finish within 50 seconds, and takes the most exciting one (scored from HP damage in 5-second windows, nothing weapon-specific). There is no overtime. The seeds include a secret generated at install time, so nobody can run the search themselves and peek at the winner.
 - Players back a side. Odds come from how many people are on each side (0.78 ÷ share, clamped to 1.12–2.65) and lock when you place the bet.
 - Bets are always on tomorrow's fight. The book opens for you once you've watched today's, and closes at 00:00 UTC. Upgrades chipped in before then still count, so backers can push their side.
 - A ticket settles the moment you watch its fight (or on your next visit after that day, if you never do). There's a little slip that says how it went.
@@ -49,7 +49,7 @@ Installing the app on a subreddit creates the first post. After that the `daily-
 
 ### GitHub Pages
 
-`.github/workflows/deploy-pages.yml` builds the standalone version and publishes it on pushes to `main` or `devvit-game-of-the-day`, as well as manual workflow dispatch. In Settings → Pages, set the source to **GitHub Actions** (it used to deploy the root `index.html` from the branch, which no longer exists). The old single-file game is kept at `docs/legacy-index.html` for reference.
+`.github/workflows/deploy-pages.yml` builds the standalone version only when manually started from **Actions → Deploy Ball Battles web build to GitHub Pages → Run workflow**. Ordinary commits and CI runs do not publish the preview. In Settings → Pages, set the source to **GitHub Actions** (it used to deploy the root `index.html` from the branch, which no longer exists). The old single-file game is kept at `docs/legacy-index.html` for reference.
 
 `npm run build:offline` makes one self-contained HTML file in `dist/offline/` that runs straight from disk.
 
@@ -58,7 +58,7 @@ Installing the app on a subreddit creates the first post. After that the `daily-
 - `ECONOMY` in `src/shared/service.ts`: starting coins (350), daily coins (100 plus 10 per streak day), bet limits (10–500), the odds formula.
 - `FIRST_DAY` in `src/shared/engine/date.ts`: the date that counts as fight no. 1.
 - `CHIP_IN` and the stat gains in `weapons.ts`. With a busy subreddit the pots will climb fast; the square cost curve slows it down, but keep an eye on it.
-- `DAILY` in `src/shared/engine/daily.ts`: how many tries per batch, the two-minute cap and the excitement threshold.
+- `DAILY` in `src/shared/engine/daily.ts`: how many tries per batch, the 50-second hard cap (there is no overtime) and the excitement threshold.
 
 ## Layout
 

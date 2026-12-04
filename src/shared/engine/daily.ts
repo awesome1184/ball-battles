@@ -1,5 +1,5 @@
 // Picking the day's fight. The matchup comes from the date alone. The fight
-// is the most exciting knockout out of a few hundred seeded tries, and the
+// is the most exciting knockout out of up to two thousand seeded tries, and the
 // seeds mix in a per-install secret so nobody can run the search at home and
 // learn the winner before betting.
 
@@ -11,7 +11,7 @@ import { WEAPONS, type ArmoryLevels, type WeaponId } from './weapons.ts';
 
 export const DAILY = {
   /** A try only counts if someone is knocked out inside this. */
-  maxSeconds: 120,
+  maxSeconds: 50,
   threshold: 2,
   batch: 500,
   maxAttempts: 2000,
@@ -135,7 +135,7 @@ export function advanceSearch(s: Search, salt: string, deadline: () => boolean):
  */
 function tryRescueCandidate(s: Search, salt: string, attempt: number): Candidate | null {
   const seed = candidateSeed(s.date, salt, attempt);
-  const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, 900);
+  const out = runFight({ left: s.matchup.left, right: s.matchup.right, seed, levels: s.levels }, DAILY.maxSeconds);
   if (!out.winner || !out.winnerWeapon) return null;
   const excitement = scoreExcitement(out.sim.excitement, out.seconds);
   const hottest = out.sim.excitement.windows.reduce(
