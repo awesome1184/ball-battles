@@ -26,7 +26,7 @@ test('the same seed gives the same fight', () => {
   }
 });
 
-test('base fights use the calibrated 60 HP pool for the 50-second daily format', () => {
+test('base fights use the configured 60 HP pool for the 50-second daily format', () => {
   assert.equal(STARTING_HP, 60);
   for (const w of WEAPONS) {
     const other = w.id === 'bow' ? 'trident' : 'bow';
