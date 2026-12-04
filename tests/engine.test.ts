@@ -64,6 +64,21 @@ test('every pairing can end in a knockout', () => {
   }
 });
 
+test('daily matchups are screened for a reliable knockout inside the hard cap', () => {
+  const date = '2026-12-25';
+  const matchup = dailyMatchup(date);
+  const seeds = [
+    0x13579bdf, 0x2468ace0, 0x1f123bb5, 0x5eed1234,
+    0x6d2b79f5, 0x9e3779b9, 0xc001d00d, 0x7f4a7c15
+  ];
+  const knockouts = seeds.filter((seed) => {
+    const result = runFight({ ...matchup, seed }, DAILY.maxSeconds);
+    return !result.timedOut && Boolean(result.winner && result.winnerWeapon);
+  }).length;
+  assert.ok(knockouts >= 5, `${matchup.left} vs ${matchup.right}: only ${knockouts}/${seeds.length} seeds finish within ${DAILY.maxSeconds}s`);
+  assert.equal(JSON.stringify(matchup), JSON.stringify(dailyMatchup(date)));
+});
+
 test('the daily matchup never repeats a weapon and the search is resumable', () => {
   const m = dailyMatchup('2026-12-25');
   assert.notEqual(m.left, m.right);

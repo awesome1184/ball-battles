@@ -20,12 +20,57 @@ export const DAILY = {
 
 export type Matchup = { left: WeaponId; right: WeaponId };
 
+// A daily fight must be watchable without overtime. Qualification uses a
+// fixed seed panel and base stats, so every server chooses the same eligible
+// pool. The actual daily winner still comes from the per-install secret below.
+const MATCHUP_QUALIFICATION_SEEDS = [
+  0x13579bdf, 0x2468ace0, 0x1f123bb5, 0x5eed1234,
+  0x6d2b79f5, 0x9e3779b9, 0xc001d00d, 0x7f4a7c15
+] as const;
+const qualifiedMatchups = new Map<string, boolean>();
+
+function matchupKey(left: WeaponId, right: WeaponId): string {
+  return [left, right].sort().join(':');
+}
+
+function isQuickMatchup(left: WeaponId, right: WeaponId): boolean {
+  const key = matchupKey(left, right);
+  const cached = qualifiedMatchups.get(key);
+  if (cached !== undefined) return cached;
+  const required = 5;
+  let knockouts = 0;
+  for (let index = 0; index < MATCHUP_QUALIFICATION_SEEDS.length; index++) {
+    const result = runFight({
+      left,
+      right,
+      seed: MATCHUP_QUALIFICATION_SEEDS[index]!
+    }, DAILY.maxSeconds);
+    if (!result.timedOut && result.winner && result.winnerWeapon) knockouts++;
+    if (knockouts >= required) break;
+    if (knockouts + MATCHUP_QUALIFICATION_SEEDS.length - index - 1 < required) break;
+  }
+  const eligible = knockouts >= required;
+  qualifiedMatchups.set(key, eligible);
+  return eligible;
+}
+
 export function dailyMatchup(date: string): Matchup {
   const rng = mulberry32(hashString(`ball-battles-${date}`));
-  const left = WEAPONS[Math.floor(rng() * WEAPONS.length)]!;
-  let right = WEAPONS[Math.floor(rng() * WEAPONS.length)]!;
-  while (right.id === left.id) right = WEAPONS[Math.floor(rng() * WEAPONS.length)]!;
-  return { left: left.id, right: right.id };
+  const pairs: Matchup[] = [];
+  for (let i = 0; i < WEAPONS.length; i++) {
+    for (let j = i + 1; j < WEAPONS.length; j++) {
+      pairs.push({ left: WEAPONS[i]!.id, right: WEAPONS[j]!.id });
+    }
+  }
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pairs[i], pairs[j]] = [pairs[j]!, pairs[i]!];
+  }
+  const eligible = pairs.filter((pair) => isQuickMatchup(pair.left, pair.right));
+  if (!eligible.length) {
+    throw new Error(`No weapon matchup passed the ${DAILY.maxSeconds}-second knockout qualification.`);
+  }
+  return eligible[Math.floor(rng() * eligible.length)]!;
 }
 
 export function candidateSeed(date: string, salt: string, attempt: number): number {
