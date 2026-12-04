@@ -7,4 +7,4 @@ Built for Reddit's Devvit Game of the Day hackathon. It runs as a Devvit Web app
 ## How a day works
 
 - At 00:00 UTC the app posts that day's fight and pins it. The matchup comes from the date.
-- The daily matchup is selected from deterministic weapon pairs that demonstrate a reliable knockout rate within 50 seconds at base stats. The server then simulates up to 2,000 seeded tries in batches of 500, keeps knockouts that finish inside the hard 50-second cap, and selects the most exciting one. The per-install secret still determines the candidate seeds and winner; pair qualification does not expose the daily outcome.
+- The daily matchup is selected from deterministic weapon pairs that demonstrate at least one knockout within 50 seconds at base stats. The server then simulates up to 2,000 seeded tries in batches of 500, keeps knockouts that finish inside the hard 50-second cap, and selects the most exciting one. The per-install secret still determines the candidate seeds and winner; pair qualification does not expose the daily outcome.

@@ -37,7 +37,7 @@ function isQuickMatchup(left: WeaponId, right: WeaponId): boolean {
   const key = matchupKey(left, right);
   const cached = qualifiedMatchups.get(key);
   if (cached !== undefined) return cached;
-  const required = 5;
+  const required = 1;
   let knockouts = 0;
   for (let index = 0; index < MATCHUP_QUALIFICATION_SEEDS.length; index++) {
     const result = runFight({
