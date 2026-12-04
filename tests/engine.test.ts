@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { advanceSearch, dailyMatchup, DAILY, newSearch } from '../src/shared/engine/daily.ts';
 import { datan2, dcos, dsin } from '../src/shared/engine/dmath.ts';
 import { createSim, initiativeOrder, runFight, STEP, step, weaponSegment } from '../src/shared/engine/sim.ts';
-import { BALANCE, WEAPONS } from '../src/shared/engine/weapons.ts';
+import { BALANCE, STARTING_HP, WEAPONS } from '../src/shared/engine/weapons.ts';
 
 test('deterministic trig stays within an ulp or two of Math', () => {
   let worst = 0;
@@ -23,6 +23,16 @@ test('the same seed gives the same fight', () => {
     const b = runFight(setup, 360);
     assert.equal(a.winner, b.winner);
     assert.equal(a.seconds, b.seconds);
+  }
+});
+
+test('base fights use the calibrated 60 HP pool for the 50-second daily format', () => {
+  assert.equal(STARTING_HP, 60);
+  for (const w of WEAPONS) {
+    const other = w.id === 'bow' ? 'trident' : 'bow';
+    const sim = createSim({ left: w.id, right: other, seed: 1 });
+    assert.equal(sim.teams.left[0]!.maxHp, 60, w.id);
+    assert.equal(sim.teams.right[0]!.maxHp, 60, other);
   }
 });
 

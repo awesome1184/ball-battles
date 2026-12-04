@@ -31,7 +31,7 @@ export type Weapon = {
   duplicator?: boolean;
 };
 
-export const STARTING_HP = 100;
+export const STARTING_HP = 60;
 /** 1/7.6 of the arena width, as measured in Earclacks' videos (docs/earclacks). */
 export const BALL_RADIUS = 22;
 
