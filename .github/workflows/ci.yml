@@ -36,5 +36,7 @@ jobs:
         run: npm run balance -- 500
       - name: Record generated balance matrix
         run: cat src/client/ui/house.json
+      - name: Fail if the checked-in balance matrix is stale
+        run: git diff --exit-code -- src/client/ui/house.json
       - name: Build standalone web game
         run: npm run build:web
