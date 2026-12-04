@@ -31,7 +31,7 @@ export type Weapon = {
   duplicator?: boolean;
 };
 
-export const STARTING_HP = 100;
+export const STARTING_HP = 60;
 /** 1/7.6 of the arena width, as measured in Earclacks' videos (docs/earclacks). */
 export const BALL_RADIUS = 22;
 
@@ -207,13 +207,13 @@ export const BALANCE = {
   sword: { damage: 1, damagePerHit: 1, cooldown: 2.149 },
   // Earclacks' current Dagger: +3.8 attack speed a hit, each gain 2% smaller than the last, capped at 200.
   dagger: { damage: 1.12, cooldown: 0.219, startAttackSpeed: 10, attackSpeedPerHit: 3.8, perHitDecay: 0.98, maxAttackSpeed: 200, radPerAttackSpeed: 0.8 },
-  spear: { cooldown: 0.445, reachPerHit: 0.1, damagePerHit: 0.5 },
-  axe: { critChancePerHit: 1, critDamagePerHit: 0.5, cooldown: 0.133 },
+  spear: { cooldown: 0.282, reachPerHit: 0.1, damagePerHit: 0.5 },
+  axe: { critChancePerHit: 1, critDamagePerHit: 0.5, cooldown: 0.1 },
   hammer: { cooldown: 0.68, spinGrowth: 0.5, width: 0.82, windupRate: 2, startMax: 2 },
   scythe: { cooldown: 1.168, poison: 0.09 },
   chakram: { cooldown: 0.586, spinGrowth: 0.0475, damagePerHit: 0.05 },
   trident: { cooldown: 2.093, damagePerHit: 0.5, pullPowerPerHit: 10, startingPullPower: 200, radius: 165 },
-  bow: { damage: 2.504, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
+  bow: { damage: 2.275, cooldown: 0.9, arrowSpeed: 500, startingArrows: 3, volleyEvery: 1, guardSlack: 1 },
   lance: { cooldown: 0.646, chargeDamagePerHit: 2, chargeStartSpeed: 16, chargeAcceleration: 420, chargeMaxSpeed: 440, chargeInterval: 2.5 },
   // Every `every` seconds each living ball copies itself, up to `cap` balls (Earclacks: every 5-10 s).
   duplicator: { cloneDamage: 1, screenPadding: 15, cap: 8, every: 14.157 }

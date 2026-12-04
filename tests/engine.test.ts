@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { advanceSearch, dailyMatchup, DAILY, newSearch } from '../src/shared/engine/daily.ts';
 import { datan2, dcos, dsin } from '../src/shared/engine/dmath.ts';
 import { createSim, initiativeOrder, runFight, STEP, step, weaponSegment } from '../src/shared/engine/sim.ts';
-import { BALANCE, WEAPONS } from '../src/shared/engine/weapons.ts';
+import { BALANCE, STARTING_HP, WEAPONS } from '../src/shared/engine/weapons.ts';
 
 test('deterministic trig stays within an ulp or two of Math', () => {
   let worst = 0;
@@ -23,6 +23,16 @@ test('the same seed gives the same fight', () => {
     const b = runFight(setup, 360);
     assert.equal(a.winner, b.winner);
     assert.equal(a.seconds, b.seconds);
+  }
+});
+
+test('base fights use the configured 60 HP pool for the 50-second daily format', () => {
+  assert.equal(STARTING_HP, 60);
+  for (const w of WEAPONS) {
+    const other = w.id === 'bow' ? 'trident' : 'bow';
+    const sim = createSim({ left: w.id, right: other, seed: 1 });
+    assert.equal(sim.teams.left[0]!.maxHp, 60, w.id);
+    assert.equal(sim.teams.right[0]!.maxHp, 60, other);
   }
 });
 
@@ -52,6 +62,21 @@ test('every pairing can end in a knockout', () => {
       assert.ok(finished, `${a.id} v ${b.id}`);
     }
   }
+});
+
+test('daily matchups are screened for a reliable knockout inside the hard cap', () => {
+  const date = '2026-12-25';
+  const matchup = dailyMatchup(date);
+  const seeds = [
+    0x13579bdf, 0x2468ace0, 0x1f123bb5, 0x5eed1234,
+    0x6d2b79f5, 0x9e3779b9, 0xc001d00d, 0x7f4a7c15
+  ];
+  const knockouts = seeds.filter((seed) => {
+    const result = runFight({ ...matchup, seed }, DAILY.maxSeconds);
+    return !result.timedOut && Boolean(result.winner && result.winnerWeapon);
+  }).length;
+  assert.ok(knockouts >= 1, `${matchup.left} vs ${matchup.right}: no calibration seed finishes within ${DAILY.maxSeconds}s`);
+  assert.equal(JSON.stringify(matchup), JSON.stringify(dailyMatchup(date)));
 });
 
 test('the daily matchup never repeats a weapon and the search is resumable', () => {
