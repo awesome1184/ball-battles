@@ -30,6 +30,8 @@ jobs:
         run: npm run type-check
       - name: Test engine and service
         run: npm run test:unit
+      - name: Measure deterministic weapon balance recommendations
+        run: node --experimental-strip-types --no-warnings=ExperimentalWarning tools/tune.ts 14 20
       - name: Regenerate balance matrix with 500 fights per pairing
         run: npm run balance -- 500
       - name: Record generated balance matrix
