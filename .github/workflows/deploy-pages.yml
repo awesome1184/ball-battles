@@ -1,10 +1,7 @@
 name: Deploy Ball Battles web build to GitHub Pages
 
 on:
-  push:
-    branches: [main, devvit-game-of-the-day]
-    paths-ignore:
-      - src/client/ui/house.json
+  # Publishing is explicit; ordinary source changes never deploy the preview.
   workflow_dispatch:
 
 permissions:
