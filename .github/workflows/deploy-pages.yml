@@ -3,6 +3,11 @@ name: Deploy Ball Battles web build to GitHub Pages
 on:
   # Publishing is explicit; ordinary source changes never deploy the preview.
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/pages-deploy-trigger
 
 permissions:
   contents: write
