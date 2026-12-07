@@ -55,9 +55,9 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
 
   const makeMain = async (): Promise<void> => {
     try {
-      await api.champion(id);
+      const result = await api.champion(id);
       if (me) setState({ ...state, me: { ...me, champion: id } });
-      toast(`${w.name} is your main. Practice fights in the lab use it.`);
+      toast(result.flairText ? `Your Reddit flair is now ${result.flairText}.` : `${w.name} is now your main.`);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'That didn’t go through.');
     }
@@ -88,7 +88,7 @@ export function ArmoryTab({ api, state, setState, toast, initial }: Props) {
               <button type="button" className="linkish" disabled={me.champion === id} onClick={() => void makeMain()}>
                 {me.champion === id ? 'Your main' : 'Make it my main'}
               </button>
-              <p className="note champion-note">Your main is used for Lab practice only. Daily matchups are selected for the whole community.</p>
+              <p className="note champion-note">Your main is shown as your Reddit user flair. Daily matchups are still shared by the whole community.</p>
             </>
           )}
         </div>

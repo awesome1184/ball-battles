@@ -20,7 +20,7 @@ export type Api = {
   claim(): Promise<StateResponse>;
   chip(req: ChipRequest): Promise<ChipResponse>;
   armory(weapon: string): Promise<ArmoryDetail>;
-  champion(weapon: string): Promise<{ ok: true }>;
+  champion(weapon: string): Promise<{ ok: true; flairText?: string }>;
   payoutSeen(): Promise<{ ok: true }>;
   history(): Promise<HistoryResponse>;
 };

@@ -7,7 +7,7 @@ export type PoolInfo = {
   /** Number of players backing each side. */
   backers: { left: number; right: number };
   coins: { left: number; right: number };
-  /** Share of backers, 0..1, smoothed while the pool is small. */
+  /** Share of wagered coins, 0..1, smoothed with a small starting pool. */
   share: { left: number; right: number };
   /** What a winning bet placed now would pay, per coin staked. */
   odds: { left: number; right: number };

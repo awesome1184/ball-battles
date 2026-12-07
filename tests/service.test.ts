@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMemoryKv } from '../src/shared/memoryKv.ts';
-import { chipIn, claim, ECONOMY, getHistory, getState, oddsFor, placeBet, recapText, slotFor, watch, type Env } from '../src/shared/service.ts';
+import { chipIn, claim, ECONOMY, getHistory, getState, oddsFor, placeBet, poolInfo, recapText, slotFor, watch, type Env } from '../src/shared/service.ts';
 import { runFight } from '../src/shared/engine/sim.ts';
 
 const DAY = 86_400_000;
@@ -87,7 +87,24 @@ test('bets need coins and stay inside the limits', async () => {
   await assert.rejects(placeBet(w.as(null), { side: 'left', amount: 50 }), /Log in/);
 });
 
-test('odds follow the crowd and stay clamped', () => {
+test('odds use coins wagered rather than the number of backers', async () => {
+  const w = world();
+  const date = '2026-12-02';
+  const key = `pool:${date}`;
+
+  await w.kv.hIncrBy(key, 'lb', 2);
+  await w.kv.hIncrBy(key, 'rb', 1);
+  await w.kv.hIncrBy(key, 'lc', 50);
+  await w.kv.hIncrBy(key, 'rc', 150);
+
+  const pool = await poolInfo(w.kv, date);
+  assert.deepEqual(pool.backers, { left: 2, right: 1 });
+  assert.deepEqual(pool.coins, { left: 50, right: 150 });
+  assert.equal(pool.share.left, 0.4);
+  assert.equal(pool.share.right, 0.6);
+  assert.equal(pool.odds.left, oddsFor(0.4));
+  assert.equal(pool.odds.right, oddsFor(0.6));
+
   assert.equal(oddsFor(0.5), 1.56);
   assert.equal(oddsFor(0.99), ECONOMY.minOdds);
   assert.equal(oddsFor(0.01), ECONOMY.maxOdds);

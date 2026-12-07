@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Context as HonoContext } from 'hono';
-import { context } from '@devvit/web/server';
+import { context, reddit } from '@devvit/web/server';
 import type { BetRequest, ChipRequest, ErrorResponse } from '../../shared/api.ts';
 import {
   armoryDetail,
@@ -15,6 +15,7 @@ import {
   setChampion,
   watch
 } from '../../shared/service.ts';
+import { isWeaponId, weapon } from '../../shared/engine/weapons.ts';
 import { currentEnv } from '../env.ts';
 
 export const api = new Hono();
@@ -83,7 +84,27 @@ api.get(
 
 api.post(
   '/champion',
-  route(async (c) => setChampion(await currentEnv(), (await c.req.json<{ weapon: string }>()).weapon))
+  route(async (c) => {
+    const env = await currentEnv();
+    const { weapon: id } = await c.req.json<{ weapon: string }>();
+    if (!env.user.name) throw new GameError('Log in to set your main weapon.');
+    if (!isWeaponId(id)) throw new GameError('Unknown weapon.');
+
+    const flairText = `${weapon(id).name} Main`;
+    try {
+      await reddit.setUserFlair({
+        subredditName: context.subredditName,
+        username: env.user.name,
+        text: flairText
+      });
+    } catch (err) {
+      console.log(`ball-battles: could not set user flair for ${env.user.name}: ${String(err)}`);
+      throw new GameError('Could not update your Reddit flair. Make sure user flair is enabled and Ball Battles has flair permission in this subreddit.');
+    }
+
+    await setChampion(env, id);
+    return { ok: true as const, flairText };
+  })
 );
 
 api.post(

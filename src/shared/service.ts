@@ -57,12 +57,12 @@ export const ECONOMY = {
   streakCap: 30,
   minBet: 10,
   maxBet: 500,
-  /** Odds = margin / share of backers, clamped. */
+  /** Odds = margin / share of wagered coins, clamped. */
   margin: 0.78,
   minOdds: 1.12,
   maxOdds: 2.65,
-  /** Pretend this many players split evenly before anyone bets. */
-  prior: 3
+  /** Three typical 50-coin opening stakes are simulated on each side. */
+  priorCoins: 150
 };
 
 const K = {
@@ -206,9 +206,9 @@ export async function poolInfo(kv: Kv, date: string): Promise<PoolInfo> {
   const h = await kv.hGetAll(K.pool(date));
   const backers = { left: Number(h.lb ?? 0), right: Number(h.rb ?? 0) };
   const coins = { left: Number(h.lc ?? 0), right: Number(h.rc ?? 0) };
-  const p = ECONOMY.prior;
-  const total = backers.left + backers.right + 2 * p;
-  const share = { left: (backers.left + p) / total, right: (backers.right + p) / total };
+  const prior = ECONOMY.priorCoins;
+  const total = coins.left + coins.right + 2 * prior;
+  const share = { left: (coins.left + prior) / total, right: (coins.right + prior) / total };
   return { backers, coins, share, odds: { left: oddsFor(share.left), right: oddsFor(share.right) } };
 }
 

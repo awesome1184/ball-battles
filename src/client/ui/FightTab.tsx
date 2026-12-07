@@ -47,7 +47,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const [fight, setFight] = useState<FightInfo | null>(state.fight);
   const [tried, setTried] = useState(0);
   const [pick, setPick] = useState<Side | null>(null);
-  const [stakeText, setStakeText] = useState('50');
+  const [stakeText, setStakeText] = useState(() => String(Math.min(50, state.me?.coins ?? 50)));
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [justEnded, setJustEnded] = useState(false);
@@ -63,6 +63,15 @@ export function FightTab({ api, state, setState, toast }: Props) {
   useEffect(() => {
     if (state.fight) setFight(state.fight);
   }, [state.fight]);
+
+  useEffect(() => {
+    const max = Math.min(MAX_STAKE, coins);
+    setStakeText((current) => {
+      const amount = Number(current);
+      if (Number.isInteger(amount) && amount >= MIN_STAKE && amount <= max) return current;
+      return String(max >= MIN_STAKE ? Math.min(50, max) : max);
+    });
+  }, [coins]);
 
   const play = (f: FightInfo): void => {
     const p = player.current;
@@ -88,6 +97,13 @@ export function FightTab({ api, state, setState, toast }: Props) {
         res = await api.watch(state.date);
       }
       setFight(res.fight);
+      // The watch endpoint records eligibility server-side. Refresh now so
+      // Tomorrow's book unlocks as soon as the replay finishes.
+      try {
+        setState(await api.state(state.date));
+      } catch {
+        // onEnd performs a second refresh after the replay.
+      }
       play(res.fight);
     } catch (err) {
       setPhase('idle');
@@ -260,7 +276,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
             <span style={{ width: `${shareL}%` }} />
             <span style={{ width: `${100 - shareL}%` }} />
           </div>
-          <p className="note pool-explainer">{shareL}% of backers are on {nl.name}. Odds use the number of people backing each side, not the number of coins wagered.</p>
+          <p className="note pool-explainer">{shareL}% of the wagered coins are on {nl.name}. Odds are calculated from total coins on each side, not the number of people betting.</p>
 
           {next.bet ? (
             <Ticket
@@ -299,14 +315,18 @@ export function FightTab({ api, state, setState, toast }: Props) {
                   <small>coins</small>
                 </span>
               </label>
-              <p className="note stake-limits">Whole numbers only · minimum {MIN_STAKE} · maximum {MAX_STAKE} · balance {money(coins)}</p>
+              <p className="note stake-limits">
+                {coins < MIN_STAKE
+                  ? `You need at least ${MIN_STAKE} coins to place a bet. Your balance is ${money(coins)}.`
+                  : `Choose a side above. Whole numbers only · minimum ${MIN_STAKE} · maximum ${MAX_STAKE} · balance ${money(coins)}`}
+              </p>
               <button type="button" className="btn place" disabled={!pick || busy || !stakeValid} onClick={() => void placeBet()}>
                 {pick && stakeValid
                   ? `Bet ${money(stake)} on ${(pick === 'left' ? nl : nr).name} · return ${money(Math.floor(stake * next.pool.odds[pick]))} · profit ${money(Math.floor(stake * next.pool.odds[pick]) - stake)}`
                   : pick ? 'Enter a valid stake' : 'Pick a side'}
               </button>
               <p className="note">
-                Odds are based on the number of backers, not coins staked. They lock when you place your ticket. Community upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.
+                Odds are weighted by coins wagered on each side and lock when you place your ticket. Community upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.
               </p>
             </>
           )}
