@@ -26,9 +26,16 @@ export type Api = {
 };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
+  // State changes after watch/bet/claim; never let the WebView reuse an older
+  // GET response and leave the betting book locked with stale eligibility.
+  const url = body === undefined
+    ? `${path}${path.includes('?') ? '&' : '?'}_=${Date.now()}`
+    : path;
   const res = await fetch(
-    path,
-    body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    url,
+    body === undefined
+      ? { method: 'GET', cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }
+      : { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }, body: JSON.stringify(body) }
   );
   const json = (await res.json().catch(() => null)) as (T & { status?: string; message?: string }) | null;
   if (!res.ok || !json || json.status === 'error') throw new Error(json?.message ?? `Request failed (${res.status})`);

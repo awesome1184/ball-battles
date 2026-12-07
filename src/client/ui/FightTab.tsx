@@ -158,7 +158,8 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const myPick = state.bet ? weapon(state.bet.side === 'left' ? state.left : state.right) : null;
 
   const next = state.next;
-  const showNext = !!next && state.watched && phase !== 'playing' && phase !== 'loading';
+  const showNext = !!next && state.watched && phase !== 'loading';
+  const canChooseBet = !!me && !!next && state.watched && !next.bet && !past;
   const nl = next ? weapon(next.left) : lw;
   const nr = next ? weapon(next.right) : rw;
   const shareL = next ? Math.round(next.pool.share.left * 100) : 50;
@@ -257,7 +258,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
                   key={side}
                   type="button"
                   aria-pressed={chosen}
-                  disabled={!next.open}
+                  disabled={!canChooseBet}
                   onClick={() => {
                     setPick(side);
                     sfx.tick();

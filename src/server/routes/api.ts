@@ -20,6 +20,15 @@ import { currentEnv } from '../env.ts';
 
 export const api = new Hono();
 
+// Betting unlocks as soon as /watch records the user. Explicitly prevent
+// intermediaries or the WebView from caching pre-watch state responses.
+api.use('*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  c.header('Pragma', 'no-cache');
+  c.header('Expires', '0');
+});
+
 /** The date the client asked for, else the post's own date. */
 function requestedDate(c: HonoContext): string | undefined {
   const q = c.req.query('date');
