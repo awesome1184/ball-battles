@@ -20,7 +20,6 @@ type Props = {
 
 const STAKES = [25, 50, 100, 250];
 const MIN_STAKE = 10;
-const MAX_STAKE = 500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function PayoutSlip({ p, onDone }: { p: Payout; onDone: () => void }) {
@@ -58,14 +57,14 @@ export function FightTab({ api, state, setState, toast }: Props) {
   const rw = weapon(state.right);
   const coins = me?.coins ?? 0;
   const stake = Number(stakeText);
-  const stakeValid = Number.isInteger(stake) && stake >= MIN_STAKE && stake <= MAX_STAKE && stake <= coins;
+  const stakeValid = Number.isSafeInteger(stake) && stake >= MIN_STAKE && stake <= coins;
 
   useEffect(() => {
     if (state.fight) setFight(state.fight);
   }, [state.fight]);
 
   useEffect(() => {
-    const max = Math.min(MAX_STAKE, coins);
+    const max = coins;
     setStakeText((current) => {
       const amount = Number(current);
       if (Number.isInteger(amount) && amount >= MIN_STAKE && amount <= max) return current;
@@ -123,7 +122,19 @@ export function FightTab({ api, state, setState, toast }: Props) {
   };
 
   const placeBet = async (): Promise<void> => {
-    if (!pick || busy) return;
+    if (busy) return;
+    if (!pick) {
+      toast('Choose a side above first.');
+      return;
+    }
+    if (!Number.isSafeInteger(stake) || stake < MIN_STAKE) {
+      toast(`Enter a whole-number stake of at least ${MIN_STAKE} coins.`);
+      return;
+    }
+    if (stake > coins) {
+      toast(`Your balance is ${money(coins)} coins.`);
+      return;
+    }
     setBusy(true);
     try {
       await unlock();
@@ -159,7 +170,7 @@ export function FightTab({ api, state, setState, toast }: Props) {
 
   const next = state.next;
   const showNext = !!next && state.watched && phase !== 'loading';
-  const canChooseBet = !!me && !!next && state.watched && !next.bet && !past;
+  const canChooseBet = !!me && !!next && !next.bet;
   const nl = next ? weapon(next.left) : lw;
   const nr = next ? weapon(next.right) : rw;
   const shareL = next ? Math.round(next.pool.share.left * 100) : 50;
@@ -305,13 +316,13 @@ export function FightTab({ api, state, setState, toast }: Props) {
                 {STAKES.map((s) => (
                   <button key={s} type="button" aria-pressed={stakeText === String(s)} disabled={busy || s > coins} onClick={() => setStakeText(String(s))}>{s}</button>
                 ))}
-                <button type="button" aria-pressed={stakeText === String(Math.min(MAX_STAKE, coins))}
-                  disabled={busy || coins < MIN_STAKE} onClick={() => setStakeText(String(Math.min(MAX_STAKE, coins)))}>MAX</button>
+                <button type="button" aria-pressed={stakeText === String(coins)}
+                  disabled={busy || coins < MIN_STAKE} onClick={() => setStakeText(String(coins))}>MAX</button>
               </div>
               <label className="custom-stake">
                 <span>Custom stake</span>
                 <span className="custom-stake-input">
-                  <input type="number" inputMode="numeric" min={MIN_STAKE} max={Math.min(MAX_STAKE, coins)} step={1}
+                  <input type="number" inputMode="numeric" min={MIN_STAKE} max={coins} step={1}
                     value={stakeText} onChange={(e) => setStakeText(e.target.value)} disabled={busy} aria-label="Custom bet amount in coins" />
                   <small>coins</small>
                 </span>
@@ -319,12 +330,20 @@ export function FightTab({ api, state, setState, toast }: Props) {
               <p className="note stake-limits">
                 {coins < MIN_STAKE
                   ? `You need at least ${MIN_STAKE} coins to place a bet. Your balance is ${money(coins)}.`
-                  : `Choose a side above. Whole numbers only · minimum ${MIN_STAKE} · maximum ${MAX_STAKE} · balance ${money(coins)}`}
+                  : !Number.isSafeInteger(stake)
+                    ? 'Enter a whole-number stake.'
+                    : stake < MIN_STAKE
+                      ? `The minimum bet is ${MIN_STAKE} coins.`
+                      : stake > coins
+                        ? `Your balance is ${money(coins)} coins. You cannot stake more than you own.`
+                        : `Whole numbers only · minimum ${MIN_STAKE} · no maximum beyond your ${money(coins)}-coin balance.`}
               </p>
-              <button type="button" className="btn place" disabled={!pick || busy || !stakeValid} onClick={() => void placeBet()}>
-                {pick && stakeValid
-                  ? `Bet ${money(stake)} on ${(pick === 'left' ? nl : nr).name} · return ${money(Math.floor(stake * next.pool.odds[pick]))} · profit ${money(Math.floor(stake * next.pool.odds[pick]) - stake)}`
-                  : pick ? 'Enter a valid stake' : 'Pick a side'}
+              <button type="button" className="btn place" disabled={busy} onClick={() => void placeBet()}>
+                {busy
+                  ? 'Placing bet…'
+                  : pick && stakeValid
+                    ? `Bet ${money(stake)} on ${(pick === 'left' ? nl : nr).name} · return ${money(Math.floor(stake * next.pool.odds[pick]))} · profit ${money(Math.floor(stake * next.pool.odds[pick]) - stake)}`
+                    : pick ? 'Enter a valid stake' : 'Choose a side above'}
               </button>
               <p className="note">
                 Odds are weighted by coins wagered on each side and lock when you place your ticket. Community upgrades chipped in before midnight UTC count for tomorrow. {nl.name}: {nl.grows}. {nr.name}: {nr.grows}.

@@ -56,7 +56,6 @@ export const ECONOMY = {
   streakBonus: 10,
   streakCap: 30,
   minBet: 10,
-  maxBet: 500,
   /** Odds = margin / share of wagered coins, clamped. */
   margin: 0.78,
   minOdds: 1.12,
@@ -446,9 +445,10 @@ export async function placeBet(env: Env, req: BetRequest): Promise<StateResponse
   // Bets are always on tomorrow's fight, and open once you've seen today's.
   const date = addDays(today, 1);
   if (req.side !== 'left' && req.side !== 'right') fail('Pick a side.');
-  const amount = Math.floor(Number(req.amount));
-  if (!Number.isFinite(amount) || amount < ECONOMY.minBet) fail(`The smallest bet is ${ECONOMY.minBet}.`);
-  if (amount > ECONOMY.maxBet) fail(`The biggest bet is ${ECONOMY.maxBet}.`);
+  const amount = Number(req.amount);
+  if (!Number.isSafeInteger(amount) || amount < ECONOMY.minBet) {
+    fail(`Enter a whole-number stake of at least ${ECONOMY.minBet}.`);
+  }
   if (!(await hasWatched(env, name, today))) fail('Watch today’s fight first. The book on tomorrow’s opens after.');
   if (await myBet(env, name, date)) fail('You’ve already bet on tomorrow’s fight.');
   await touchUser(env, name);

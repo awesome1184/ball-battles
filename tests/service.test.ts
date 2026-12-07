@@ -78,13 +78,23 @@ test('an unwatched ticket still pays once its day is over', async () => {
   assert.ok(s.me?.payout, 'settled without watching');
 });
 
-test('bets need coins and stay inside the limits', async () => {
+test('bets need coins and respect the minimum stake', async () => {
   const w = world();
   const ana = w.as('ana');
   await watch(ana);
-  await assert.rejects(placeBet(ana, { side: 'left', amount: 5 }), /smallest/);
-  await assert.rejects(placeBet(ana, { side: 'left', amount: 501 }), /biggest/);
+  await assert.rejects(placeBet(ana, { side: 'left', amount: 5 }), /whole-number stake/);
+  await assert.rejects(placeBet(ana, { side: 'left', amount: 501 }), /Not enough coins/);
   await assert.rejects(placeBet(w.as(null), { side: 'left', amount: 50 }), /Log in/);
+});
+
+test('bets have no artificial maximum beyond the player’s balance', async () => {
+  const w = world();
+  const ana = w.as('ana');
+  await watch(ana);
+  await w.kv.hIncrBy('user:ana', 'coins', 2_000);
+  const placed = await placeBet(ana, { side: 'right', amount: 2_000 });
+  assert.equal(placed.me?.coins, ECONOMY.startingCoins);
+  assert.equal(placed.next?.bet?.amount, 2_000);
 });
 
 test('odds use coins wagered rather than the number of backers', async () => {
